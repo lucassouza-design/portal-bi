@@ -334,6 +334,9 @@
   .well-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
   .well-schedule .well-slots button:disabled{opacity:1;color:var(--navy);font-weight:600;padding:10px 2px;min-width:0;line-height:1.4;border-radius:8px;background:var(--white)}
   .well-slots button,.well-primary,.well-secondary{font:inherit;font-size:13px;border:1px solid var(--border);border-radius:10px;padding:12px;background:var(--white);color:var(--muted)}
+  .well-secondary{cursor:pointer;transition:background .15s,color .15s,transform .1s}.well-secondary:not(:disabled):hover{background:var(--tab-hover);color:var(--navy);border-color:var(--navy)}.well-secondary:not(:disabled):active{background:var(--navy);color:#fff;transform:scale(.98)}.well-secondary.is-loading{background:var(--navy);color:#fff;opacity:.85;cursor:wait}
+  #massagem-minha.well-confirmado{font-size:24px;font-weight:700;line-height:1.25;color:var(--navy);background:var(--tab-hover);border-left:5px solid var(--navy);border-radius:12px;padding:14px 16px}
+  .well-feedback{font-size:13px;line-height:1.45;border-radius:10px;padding:10px 12px;display:none}.well-feedback.ok{display:block;background:rgba(30,132,73,.12);color:#1e8449}.well-feedback.err{display:block;background:rgba(214,54,31,.12);color:var(--danger)}.well-feedback a{color:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
   .well-primary{background:var(--navy);color:#fff;border-color:transparent}.well-wrap button:disabled{opacity:.65;cursor:not-allowed}
   @media(max-width:820px){.well-grid{grid-template-columns:1fr}.well-hero,.well-card{padding:18px}.well-icon{width:56px;height:56px}.well-icon svg{width:32px;height:32px}.well-hero h1{font-size:19px}}
 </style>
@@ -839,8 +842,17 @@ function mostrarHub() {
   }).join("");
 }
 let massagemTimer=null, massagemEscolha=null, massagemBusy=false;
-async function massagemAcao(c,action){if(massagemBusy||!massagemPreviewPermitida())return;const d=c._massagemStatus;if(!d?.week)return;if(action==="book"&&(!d.can_book||!d.available_slots.includes(massagemEscolha)))return;if(action==="cancel"&&d.mine==null)return; if(action==="cancel"&&!window.confirm("Cancelar seu agendamento?"))return;massagemBusy=true; c.querySelectorAll("#massagem-grid button").forEach(b=>b.disabled=true);try{const r=await fetch("https://igsoruvlyvydocdfatde.supabase.co/functions/v1/massagem-api",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+currentToken},body:JSON.stringify({action,date:d.week.date,slot:massagemEscolha})});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||"Não foi possível concluir.");massagemEscolha=null;}catch(e){alert(e.message);}finally{massagemBusy=false;await massagemCarregarStatus(c);}}
+async function massagemAcao(c,action){if(massagemBusy||!massagemPreviewPermitida())return;const d=c._massagemStatus;if(!d?.week)return;if(action==="book"&&(!d.can_book||!d.available_slots.includes(massagemEscolha)))return;if(action==="cancel"&&d.mine==null)return; if(action==="cancel"&&!window.confirm("Cancelar seu agendamento?"))return;massagemBusy=true; c.querySelectorAll("#massagem-grid button").forEach(b=>b.disabled=true);const btnId={book:"#massagem-confirmar",cancel:"#massagem-cancelar",decline:"#massagem-recusar"}[action],btn=btnId&&c.querySelector(btnId),btnTxt=btn&&btn.textContent;if(btn){btn.classList.add("is-loading");btn.textContent=action==="cancel"?"Cancelando…":"Enviando…";}massagemFeedback(c,"");try{const r=await fetch("https://igsoruvlyvydocdfatde.supabase.co/functions/v1/massagem-api",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+currentToken},body:JSON.stringify({action,date:d.week.date,slot:massagemEscolha})});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||"Não foi possível concluir.");massagemEscolha=null;massagemFeedback(c,{book:"Agendamento confirmado.",cancel:"Agendamento cancelado.",decline:"Resposta registrada."}[action]||"Pronto.","ok");}catch(e){massagemFeedback(c,e.message||"Não foi possível concluir.","err");}finally{massagemBusy=false;if(btn){btn.classList.remove("is-loading");btn.textContent=btnTxt;}await massagemCarregarStatus(c);}}
+function massagemFeedback(c,msg,tipo){const f=c.querySelector("#massagem-feedback");if(!f)return;f.className="well-feedback"+(msg?" "+(tipo||"ok"):"");f.textContent=msg||"";}
 function massagemOutlook(c){
+  const d=c._massagemStatus;if(!d?.week||d.mine==null)return;
+  const ini=new Date(d.week.date+"T09:00:00-03:00");ini.setTime(ini.getTime()+d.mine*900000);
+  const link="https://outlook.office.com/calendar/0/deeplink/compose?path="+encodeURIComponent("/calendar/action/compose")+"&rru=addevent&subject="+encodeURIComponent("Massagem e bem-estar MCPack")+"&startdt="+encodeURIComponent(ini.toISOString())+"&enddt="+encodeURIComponent(new Date(ini.getTime()+900000).toISOString())+"&body="+encodeURIComponent("Massagem em 15 minutos");
+  const w=window.open(link,"_blank","noopener");
+  const f=c.querySelector("#massagem-feedback");
+  if(f){f.className="well-feedback ok";f.textContent=(w?"Abrimos o Outlook em outra aba: confirme e salve o evento lá. ":"O navegador bloqueou a nova aba. ")+"Se preferir, ";const a=document.createElement("a");a.textContent="baixe o arquivo .ics";a.onclick=()=>massagemOutlookIcs(c);f.append(a,document.createTextNode("."));}
+}
+function massagemOutlookIcs(c){
   const d=c._massagemStatus;if(!d?.week||d.mine==null)return;
   const start=new Date(d.week.date+"T09:00:00-03:00");start.setTime(start.getTime()+d.mine*900000);
   const end=new Date(start.getTime()+900000),fmt=x=>x.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");
@@ -859,7 +871,7 @@ function abrirMassagem() {
     <div class="admin-card well-card" id="massagem-status" role="status"><strong>Consultando agenda…</strong></div>
     <div class="well-grid" id="massagem-grid" style="display:none">
       <div class="admin-card well-card"><h2>Agendar massagem</h2><p>Atendimentos normalmente às terças-feiras.</p><div class="well-schedule"><div class="well-schedule-head"><div class="well-icon">${svgIcone("wellness")}</div><div><strong>Massagem e bem-estar</strong><p>Terças-feiras · 09h às 13h</p></div></div><div class="well-stats"><div><span>Duração por atendimento</span><strong>15 min</strong></div><div><span>Vagas por dia</span><strong>16</strong></div></div><hr><h3>Horários</h3><div class="well-slots" id="massagem-slots"></div><p>Último atendimento: 12h45 às 13h.</p></div><button id="massagem-confirmar" class="well-primary" type="button" disabled>Confirmar agendamento</button><button id="massagem-recusar" class="well-secondary" type="button" disabled>Não desejo agendar</button></div>
-      <div class="admin-card well-card"><h2>Meu agendamento</h2><p id="massagem-minha">Nenhum agendamento confirmado.</p><button id="massagem-outlook" class="well-secondary" type="button" disabled>Adicionar ao Outlook</button><button id="massagem-cancelar" class="well-secondary" type="button" disabled>Cancelar agendamento</button><h3>Como funciona</h3><p>Os participantes da reunião de autocuidado têm prioridade por até 30 minutos ou até todos responderem. Depois, os horários restantes são liberados. Nesta fase, o acesso é exclusivo para teste.</p></div>
+      <div class="admin-card well-card"><h2>Meu agendamento</h2><p id="massagem-minha">Nenhum agendamento confirmado.</p><button id="massagem-outlook" class="well-secondary" type="button" disabled>Adicionar ao Outlook</button><button id="massagem-cancelar" class="well-secondary" type="button" disabled>Cancelar agendamento</button><div id="massagem-feedback" class="well-feedback" role="status" aria-live="polite"></div><h3>Como funciona</h3><p>Os participantes da reunião de autocuidado têm prioridade por até 30 minutos ou até todos responderem. Depois, os horários restantes são liberados. Nesta fase, o acesso é exclusivo para teste.</p></div>
     </div>
     <div class="admin-card well-card" id="massagem-renata" style="display:none"><h2>Agenda de atendimentos</h2><p>Prévia da visão da Renata. Nenhum dado real disponível.</p><div class="well-note">A lista de reservas será exibida aqui após a integração. O acesso independente da Renata ainda não está habilitado.</div></div>
   </div>`;
@@ -897,8 +909,8 @@ async function massagemCarregarStatus(c) {
       title.textContent=livres.length?"Agenda de "+rhFmtData(d.week.date):"Não há horários disponíveis";
       p.textContent=!d.week.released?"Agenda bloqueada.":d.week.priority_active&&!d.week.eligible?"Aguardando término da prioridade.":livres.length?livres.length+" de 16 horários disponíveis. Teste exclusivo.":"Nenhum horário disponível.";
       if(!livres.includes(massagemEscolha))massagemEscolha=null;
-      mine.textContent=d.mine==null?"Nenhum agendamento confirmado.":"Agendamento confirmado: "+rhFmtData(d.week.date)+" às "+massagemHora(d.mine);
-      cancelBtn.disabled=d.mine==null||!d.week.released;
+      mine.textContent=d.mine==null?"Nenhum agendamento confirmado.":"Agendamento confirmado: "+rhFmtData(d.week.date)+" às "+massagemHora(d.mine);mine.classList.toggle("well-confirmado",d.mine!=null);
+      cancelBtn.disabled=d.mine==null;
       outlookBtn.disabled=d.mine==null;
       declineBtn.disabled=!d.week.released||!d.week.eligible||d.week.declined||d.mine!=null;
       confirmBtn.disabled=!d.can_book||massagemEscolha==null;
