@@ -846,11 +846,15 @@ async function massagemAcao(c,action){if(massagemBusy||!massagemPreviewPermitida
 function massagemFeedback(c,msg,tipo){const f=c.querySelector("#massagem-feedback");if(!f)return;f.className="well-feedback"+(msg?" "+(tipo||"ok"):"");f.textContent=msg||"";}
 function massagemOutlook(c){
   const d=c._massagemStatus;if(!d?.week||d.mine==null)return;
+  massagemOutlookIcs(c);
+  const f=c.querySelector("#massagem-feedback");
+  if(f){f.className="well-feedback ok";f.textContent="Arquivo baixado. Clique nele na barra de downloads do navegador para abrir no Outlook (desktop) e salvar o evento. Prefere o Outlook na web? ";const a=document.createElement("a");a.textContent="Abrir no Outlook web";a.onclick=()=>massagemOutlookWeb(c);f.append(a,document.createTextNode("."));}
+}
+function massagemOutlookWeb(c){
+  const d=c._massagemStatus;if(!d?.week||d.mine==null)return;
   const ini=new Date(d.week.date+"T09:00:00-03:00");ini.setTime(ini.getTime()+d.mine*900000);
   const link="https://outlook.office.com/calendar/0/deeplink/compose?path="+encodeURIComponent("/calendar/action/compose")+"&rru=addevent&subject="+encodeURIComponent("Massagem e bem-estar MCPack")+"&startdt="+encodeURIComponent(ini.toISOString())+"&enddt="+encodeURIComponent(new Date(ini.getTime()+900000).toISOString())+"&body="+encodeURIComponent("Massagem em 15 minutos");
-  const w=window.open(link,"_blank","noopener");
-  const f=c.querySelector("#massagem-feedback");
-  if(f){f.className="well-feedback ok";f.textContent=(w?"Abrimos o Outlook em outra aba: confirme e salve o evento lá. ":"O navegador bloqueou a nova aba. ")+"Se preferir, ";const a=document.createElement("a");a.textContent="baixe o arquivo .ics";a.onclick=()=>massagemOutlookIcs(c);f.append(a,document.createTextNode("."));}
+  const a=document.createElement("a");a.href=link;a.target="_blank";a.rel="noopener";document.body.append(a);a.click();a.remove();
 }
 function massagemOutlookIcs(c){
   const d=c._massagemStatus;if(!d?.week||d.mine==null)return;
