@@ -1012,54 +1012,43 @@ function rhPerfilHtml(d, opt) {
     : (ativo ? '<span class="pill ok">Ativo</span>' : '<span class="pill">Inativo</span>');
   return '<div class="admin-card"><div class="perfil"><div class="avatar-lg" id="rh-avatar-lg">' + esc(iniciaisDe(d.name)) + '</div><div style="min-width:0;flex:1"><h2>' + esc(d.name) + '</h2><div class="chips">' + chip("Cargo", d.cargo_oficial || d.job_title) + chip("Departamento", d.department_name) + chip("Gestor", d.gestor_nome) + chip("Matrícula", d.matricula) + '</div><div style="margin-top:10px">' + status + '</div></div><div style="margin-left:auto;text-align:right;display:flex;flex-direction:column;gap:8px;align-items:flex-end">' +
     (opt.editar ? '<button type="button" class="btn-save" style="min-height:38px" onclick="rhModalEditar()">Editar dados</button>' : '') +
-    '<label class="btn-edit" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">' + svgIcone("cam").replace("<svg ", '<svg width="16" height="16" ') + 'Trocar foto<input type="file" accept="image/*" hidden onchange="' + opt.fotoFn + '"></label><div id="rh-foto-msg" style="font-size:12px;color:var(--muted);max-width:260px"></div></div></div></div>' +
+    '<label class="btn-edit" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">' + svgIcone("cam").replace("<svg ", '<svg width="16" height="16" ') + 'Trocar foto<input type="file" accept="image/*" hidden onchange="' + opt.fotoFn + '"></label>' + (opt.senha ? '<button type="button" class="btn-edit" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer" onclick="rhModalSenha()">' + svgIcone("id").replace("<svg ", '<svg width="16" height="16" ') + 'Trocar senha</button>' : '') + '<div id="rh-foto-msg" style="font-size:12px;color:var(--muted);max-width:260px"></div></div></div></div>' +
     '<div class="tiles">' + campos.map(x => '<div class="tile"><span class="ti">' + svgIcone(x[0]) + '</span><div><small>' + x[1] + '</small><b>' + esc(x[2] || "—") + '</b></div></div>').join("") + '</div>';
 }
 let rhMeus = null;
-// Segurança de acesso: o próprio usuário troca a sua senha (portal-auth, action change_password).
-function rhSegurancaHtml() {
-  if (!currentToken) return "";
+// Trocar a própria senha: botão ao lado de "Trocar foto" abre modal (portal-auth, action change_password).
+function rhModalSenha() {
   const f = (id, lb, ac) => '<div class="field"><label for="' + id + '">' + lb + '</label><input type="password" id="' + id + '" autocomplete="' + ac + '" autocapitalize="none" spellcheck="false"/></div>';
-  return '<div class="admin-card" style="margin-top:14px"><div class="admin-card-h">Segurança de acesso</div>' +
-    '<div style="display:grid;gap:10px;max-width:360px;margin-top:12px">' +
+  rhModalAbrir("Trocar senha",
     f("rh-senha-atual", "Senha atual", "current-password") +
     f("rh-senha-nova", "Nova senha (mínimo 8 caracteres)", "new-password") +
     f("rh-senha-conf", "Confirmar nova senha", "new-password") +
-    '<label style="font-size:13px;color:var(--muted)"><input type="checkbox" onchange="rhToggleSenha(this.checked)"/> Mostrar senhas</label>' +
-    '<button type="button" class="btn-login" id="rh-senha-btn" onclick="rhSalvarSenha()">Salvar nova senha</button>' +
-    '<div id="rh-senha-msg" style="font-size:13px;min-height:18px"></div></div></div>';
+    '<label style="font-size:13px;color:var(--muted);display:block;margin-top:8px"><input type="checkbox" onchange="rhToggleSenha(this.checked)"/> Mostrar senhas</label>',
+    "Salvar nova senha", rhSalvarSenha);
 }
 function rhToggleSenha(show) {
   ["rh-senha-atual", "rh-senha-nova", "rh-senha-conf"].forEach(id => { const el = document.getElementById(id); if (el) el.type = show ? "text" : "password"; });
 }
 async function rhSalvarSenha() {
-  const $ = id => document.getElementById(id);
-  const msg = $("rh-senha-msg"), btn = $("rh-senha-btn");
-  const atual = $("rh-senha-atual").value, nova = $("rh-senha-nova").value, conf = $("rh-senha-conf").value;
-  const falha = t => { msg.style.color = "var(--danger)"; msg.textContent = t; };
-  if (!atual || !nova || !conf) return falha("Preencha todos os campos.");
-  if (nova.length < 8) return falha("A nova senha precisa ter pelo menos 8 caracteres.");
-  if (nova !== conf) return falha("A confirmação não confere com a nova senha.");
-  if (nova === atual) return falha("A nova senha deve ser diferente da atual.");
-  btn.disabled = true; msg.style.color = "var(--muted)"; msg.textContent = "Salvando...";
-  try {
-    const resp = await fetch(EDGE_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + currentToken },
-      body: JSON.stringify({ action: "change_password", currentPassword: atual, newPassword: nova })
-    });
-    const j = await resp.json().catch(() => ({}));
-    if (j.ok) {
-      ["rh-senha-atual", "rh-senha-nova", "rh-senha-conf"].forEach(id => { $(id).value = ""; });
-      msg.style.color = "#1e8449"; msg.textContent = "Senha alterada com sucesso.";
-    } else falha(j.error || "Não foi possível alterar a senha.");
-  } catch (e) { falha("Erro de conexão. Tente novamente."); }
-  finally { btn.disabled = false; }
+  const v = id => document.getElementById(id).value;
+  const atual = v("rh-senha-atual"), nova = v("rh-senha-nova"), conf = v("rh-senha-conf");
+  if (!atual || !nova || !conf) throw new Error("Preencha todos os campos.");
+  if (nova.length < 8) throw new Error("A nova senha precisa ter pelo menos 8 caracteres.");
+  if (nova !== conf) throw new Error("A confirmação não confere com a nova senha.");
+  if (nova === atual) throw new Error("A nova senha deve ser diferente da atual.");
+  const resp = await fetch(EDGE_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + currentToken },
+    body: JSON.stringify({ action: "change_password", currentPassword: atual, newPassword: nova })
+  });
+  const j = await resp.json().catch(() => ({}));
+  if (!j.ok) throw new Error(j.error || "Não foi possível alterar a senha.");
+  const m = document.getElementById("rh-foto-msg");
+  if (m) { m.style.color = "#1e8449"; m.textContent = "Senha alterada com sucesso."; setTimeout(() => { m.textContent = ""; }, 6000); }
 }
 function rhDesenharMeus() {
   const c = document.getElementById("rh-content"), d = rhMeus.dados;
-  c.innerHTML = rhPerfilHtml(d, { fotoFn: "rhTrocarMinhaFoto(this)" }) +
-    rhSegurancaHtml() +
+  c.innerHTML = rhPerfilHtml(d, { fotoFn: "rhTrocarMinhaFoto(this)", senha: true }) +
     rhBlocosDocs(rhMeus.documentos, rhMeus.aba, "rhMeus.aba='%K';rhDesenharMeus()", false, null) +
     '<p style="margin:12px 4px;font-size:12px;color:var(--muted)">Dados do cadastro da empresa, somente leitura. Para corrigir algo, fale com o RH. A foto você mesmo(a) pode trocar.</p>';
   aplicarFoto(document.getElementById("rh-avatar-lg"), d.foto_url || rhFoto);
