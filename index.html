@@ -847,7 +847,14 @@ function mostrarHub() {
   }).join("");
 }
 let massagemTimer=null, massagemEscolha=null, massagemBusy=false;
-async function massagemAcao(c,action){if(massagemBusy||!massagemPreviewPermitida())return;const d=c._massagemStatus;if(!d?.week)return;if(action==="book"&&(!d.can_book||!d.available_slots.includes(massagemEscolha)))return;if(action==="cancel"&&!confirm("Cancelar seu agendamento?"))return;massagemBusy=true;try{const r=await fetch("https://igsoruvlyvydocdfatde.supabase.co/functions/v1/massagem-api",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+currentToken},body:JSON.stringify({action,date:d.week.date,slot:massagemEscolha})});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||"Não foi possível concluir.");massagemEscolha=null;}catch(e){alert(e.message);}finally{massagemBusy=false;await massagemCarregarStatus(c);}}
+async function massagemAcao(c,action){if(massagemBusy||!massagemPreviewPermitida())return;const d=c._massagemStatus;if(!d?.week)return;if(action==="book"&&(!d.can_book||!d.available_slots.includes(massagemEscolha)))return;if(action==="cancel"&&d.mine==null)return; if(action==="cancel"&&!window.confirm("Cancelar seu agendamento?"))return;massagemBusy=true; c.querySelectorAll("#massagem-grid button").forEach(b=>b.disabled=true);try{const r=await fetch("https://igsoruvlyvydocdfatde.supabase.co/functions/v1/massagem-api",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+currentToken},body:JSON.stringify({action,date:d.week.date,slot:massagemEscolha})});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||"Não foi possível concluir.");massagemEscolha=null;}catch(e){alert(e.message);}finally{massagemBusy=false;await massagemCarregarStatus(c);}}
+function massagemOutlook(c){
+  const d=c._massagemStatus;if(!d?.week||d.mine==null)return;
+  const start=new Date(d.week.date+"T09:00:00-03:00");start.setTime(start.getTime()+d.mine*900000);
+  const end=new Date(start.getTime()+900000),fmt=x=>x.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");
+  const ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//MCPack//Massagem//PT-BR","CALSCALE:GREGORIAN","BEGIN:VEVENT","UID:massagem-"+d.week.date+"-"+d.mine+"@mcpack.com.br","DTSTAMP:"+fmt(new Date()),"DTSTART:"+fmt(start),"DTEND:"+fmt(end),"SUMMARY:Massagem e bem-estar MCPack","BEGIN:VALARM","TRIGGER:-PT15M","ACTION:DISPLAY","DESCRIPTION:Massagem em 15 minutos","END:VALARM","END:VEVENT","END:VCALENDAR",""].join("\r\n");
+  const url=URL.createObjectURL(new Blob([ics],{type:"text/calendar;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="massagem-"+d.week.date+".ics";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
+}
 function massagemHora(i){return String(9+Math.floor(i/4)).padStart(2,"0")+":"+String(i%4*15).padStart(2,"0");}
 function abrirMassagem() {
   if (!massagemPreviewPermitida()) return;
@@ -860,7 +867,7 @@ function abrirMassagem() {
     <div class="admin-card well-card" id="massagem-status" role="status"><strong>Consultando agenda…</strong></div>
     <div class="well-grid" id="massagem-grid" style="display:none">
       <div class="admin-card well-card"><h2>Agendar massagem</h2><p>Atendimentos normalmente às terças-feiras.</p><div class="well-schedule"><div class="well-schedule-head"><div class="well-icon">${svgIcone("wellness")}</div><div><strong>Massagem e bem-estar</strong><p>Terças-feiras · 09h às 13h</p></div></div><div class="well-stats"><div><span>Duração por atendimento</span><strong>15 min</strong></div><div><span>Vagas por dia</span><strong>16</strong></div></div><hr><h3>Horários</h3><div class="well-slots" id="massagem-slots"></div><p>Último atendimento: 12h45 às 13h.</p></div><button id="massagem-confirmar" class="well-primary" type="button" disabled>Confirmar agendamento</button><button id="massagem-recusar" class="well-secondary" type="button" disabled>Não desejo agendar</button></div>
-      <div class="admin-card well-card"><h2>Meu agendamento</h2><p id="massagem-minha">Nenhum agendamento confirmado.</p><button class="well-secondary" type="button" disabled>Adicionar ao Outlook</button><button id="massagem-cancelar" class="well-secondary" type="button" disabled>Cancelar agendamento</button><h3>Como funciona</h3><p>Os participantes da reunião de autocuidado terão prioridade por um período limitado. Depois, os horários restantes serão liberados aos demais colaboradores.</p></div>
+      <div class="admin-card well-card"><h2>Meu agendamento</h2><p id="massagem-minha">Nenhum agendamento confirmado.</p><button id="massagem-outlook" class="well-secondary" type="button" disabled>Adicionar ao Outlook</button><button id="massagem-cancelar" class="well-secondary" type="button" disabled>Cancelar agendamento</button><h3>Como funciona</h3><p>Os participantes da reunião de autocuidado têm prioridade por até 30 minutos ou até todos responderem. Depois, os horários restantes são liberados. Nesta fase, o acesso é exclusivo para teste.</p></div>
     </div>
     <div class="admin-card well-card" id="massagem-renata" style="display:none"><h2>Agenda de atendimentos</h2><p>Prévia da visão da Renata. Nenhum dado real disponível.</p><div class="well-note">A lista de reservas será exibida aqui após a integração. O acesso independente da Renata ainda não está habilitado.</div></div>
   </div>`;
@@ -868,6 +875,7 @@ function abrirMassagem() {
   c.querySelector("#massagem-confirmar").onclick=()=>massagemAcao(c,"book");
   c.querySelector("#massagem-recusar").onclick=()=>massagemAcao(c,"decline");
   c.querySelector("#massagem-cancelar").onclick=()=>massagemAcao(c,"cancel");
+  c.querySelector("#massagem-outlook").onclick=()=>massagemOutlook(c);
   clearInterval(massagemTimer);
   massagemCarregarStatus(c);
   massagemTimer=setInterval(()=>{if(!document.getElementById("view-massagem").classList.contains("on")||!massagemPreviewPermitida()){clearInterval(massagemTimer);return;}massagemCarregarStatus(c);},15000);
@@ -884,7 +892,8 @@ async function massagemCarregarStatus(c) {
     if(!status.isConnected||!massagemPreviewPermitida())return;
     c._massagemStatus=d;
     const confirmBtn=c.querySelector("#massagem-confirmar"),declineBtn=c.querySelector("#massagem-recusar"),cancelBtn=c.querySelector("#massagem-cancelar"),mine=c.querySelector("#massagem-minha");
-    confirmBtn.disabled=declineBtn.disabled=cancelBtn.disabled=true;
+    const outlookBtn=c.querySelector("#massagem-outlook");
+    confirmBtn.disabled=declineBtn.disabled=cancelBtn.disabled=outlookBtn.disabled=true;
     const title=document.createElement("strong"),p=document.createElement("p");
     if(!d.week){
       grid.style.display="none";renata.style.display="none";slots.replaceChildren();
@@ -898,6 +907,7 @@ async function massagemCarregarStatus(c) {
       if(!livres.includes(massagemEscolha))massagemEscolha=null;
       mine.textContent=d.mine==null?"Nenhum agendamento confirmado.":"Agendamento confirmado: "+rhFmtData(d.week.date)+" às "+massagemHora(d.mine);
       cancelBtn.disabled=d.mine==null||!d.week.released;
+      outlookBtn.disabled=d.mine==null;
       declineBtn.disabled=!d.week.released||!d.week.eligible||d.week.declined||d.mine!=null;
       confirmBtn.disabled=!d.can_book||massagemEscolha==null;
       slots.replaceChildren(...livres.map(i=>{const b=document.createElement("button");b.type="button";b.disabled=!d.can_book;b.textContent=massagemHora(i);b.setAttribute("aria-pressed",String(i===massagemEscolha));if(i===massagemEscolha){b.style.background="var(--navy)";b.style.color="#fff";}b.onclick=()=>{massagemEscolha=i;for(const x of slots.querySelectorAll("button")){x.style.background="";x.style.color="";x.setAttribute("aria-pressed","false");}b.style.background="var(--navy)";b.style.color="#fff";b.setAttribute("aria-pressed","true");confirmBtn.disabled=false;};return b;}));
