@@ -52,3 +52,12 @@ Reverter o PR e, se quiser, `drop table public.portal_avisos_vistos;` e remover 
 - No primeiro acesso aparece a pergunta (em vidro); "Agora não" adia por 7 dias. Para mudar depois, clique no nome no canto inferior do menu.
 - O apelido vira o nome do menu, a saudação "Olá" e o nome nos popups de parabéns (`avisos-api`: `perfil_get`, `apelido_salvar`).
 - O sino só aparece quando há avisos; "Marcar tudo como lido" só aparece quando há aviso novo.
+
+## Telas do RH (modelo A)
+
+Sem tabela nova. Só layout, a lógica de cada tela continua a mesma.
+- Central de Artes: modelos em cartões com miniatura (passo 1) e "Quem e quando" (passo 2).
+- Consolidado: cartões de resumo por tipo (publicados e % que já viram) acima da tabela.
+- Documentos: passos (enviar, conferir, publicar) e área para arrastar o PDF.
+- Folgas e férias: calendário do mês com barras e cadastro ao lado.
+- Pessoas: resumo no topo e alternância Lista / Cartões (a escolha fica salva no navegador).
