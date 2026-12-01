@@ -124,6 +124,30 @@
   .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
   .chip { display:inline-flex; flex-direction:column; background:var(--bg2); border:1px solid var(--border); border-radius:10px; padding:5px 12px; font-size:13px; font-weight:600; color:var(--text); }
   .chip small { font-size:10px; font-weight:500; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  .rh-prog { border-radius:14px; background:#eaf2ff; border:1px solid #b9d3fb; padding:14px 16px; display:flex; flex-direction:column; gap:10px; margin-top:4px; }
+  .rh-prog-top { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .rh-prog-spin { width:22px; height:22px; flex:0 0 22px; border-radius:50%; border:3px solid #b9d3fb; border-top-color:#1f6fe5; animation:rhGiro .8s linear infinite; }
+  .rh-prog-txt { flex:1 1 200px; min-width:0; font-weight:700; font-size:15px; color:var(--head); }
+  .rh-prog-txt small { display:block; margin-top:2px; font-weight:500; font-size:13px; color:var(--muted); }
+  .rh-prog-pct { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; color:#1f6fe5; }
+  .rh-prog-bar { height:14px; border-radius:999px; background:#d3e3fb; overflow:hidden; }
+  .rh-prog-fill { height:100%; width:0; border-radius:999px; background:linear-gradient(90deg,#1f6fe5,#4aa8ff); position:relative; transition:width .3s ease; }
+  .rh-prog-fill::after { content:""; position:absolute; inset:0; background:repeating-linear-gradient(115deg,rgba(255,255,255,.3) 0 10px,transparent 10px 20px); background-size:28px 100%; animation:rhListra 1s linear infinite; }
+  .rh-prog-chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .rh-prog-chip { border-radius:999px; padding:5px 12px; font-size:12px; font-weight:600; background:#fff; border:1px solid #b9d3fb; color:#14243d; font-variant-numeric:tabular-nums; }
+  .rh-prog-chip.ok { background:#e3f5ea; color:#17803d; border-color:transparent; }
+  .rh-prog-chip.warn { background:#fdf0dc; color:#b45309; border-color:transparent; }
+  .rh-prog.fim { background:#e3f5ea; border-color:#a6dcb8; }
+  .rh-prog.fim .rh-prog-spin { animation:none; border-color:#17803d; background:#17803d; position:relative; }
+  .rh-prog.fim .rh-prog-spin::after { content:""; position:absolute; left:5px; top:1px; width:5px; height:10px; border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg); }
+  .rh-prog.fim .rh-prog-pct { color:#17803d; }
+  .rh-prog.fim .rh-prog-fill { background:#17803d; }
+  .rh-prog.fim .rh-prog-fill::after { animation:none; opacity:0; }
+  .rh-prog.erro { background:#fdecec; border-color:#f3b4b4; }
+  .rh-prog.erro .rh-prog-spin { animation:none; border-color:#c62828; }
+  @keyframes rhGiro { to { transform:rotate(360deg); } }
+  @keyframes rhListra { to { background-position:28px 0; } }
+  @media (prefers-reduced-motion:reduce) { .rh-prog-spin, .rh-prog-fill::after { animation:none; } .rh-prog-fill { transition:none; } }
   .rh-sw-l { display:inline-flex; align-items:center; gap:10px; cursor:pointer; font-size:13px; }
   .modal .rh-sw-l { display:inline-flex; margin:0; }
   .modal .rh-sw input { padding:0; }
@@ -1173,17 +1197,17 @@ function rhModalEditar(ligar) {
     '<div id="rhe-saida" style="display:none"><div class="field"><label for="rhe-dsaida">Data de desligamento *</label><input type="date" id="rhe-dsaida" value="' + esc(d.data_saida || hoje) + '"/></div>' +
     '<div class="field"><label for="rhe-mot">Motivo</label><select id="rhe-mot" style="width:100%;min-height:44px;border:1.5px solid var(--input-bd);border-radius:12px;padding:0 12px;font:inherit">' + mot + '</select></div>' +
     '<p style="font-size:12px;color:var(--muted)">Ao salvar, o funcionário é arquivado no Odoo e o acesso ao portal é cortado. Histórico e documentos são mantidos.</p></div>' +
-    '<div id="rhe-campos">' + f("rhe-mail", "E-mail corporativo", d.work_email, "nome@mcpack.com.br", "email") +
+    '<div id="rhe-campos">' + f("rhe-nome", "Nome completo", d.name, "como no holerite") + f("rhe-mail", "E-mail corporativo", d.work_email, "nome@mcpack.com.br", "email") +
     f("rhe-tel", "Telefone de trabalho", d.telefone_trabalho) + f("rhe-cel", "Celular", d.celular) +
     f("rhe-cargo", "Cargo", d.job_title || d.cargo_oficial) + f("rhe-mat", "Matrícula", d.matricula) +
     f("rhe-aniv", "Aniversário (dd/mm)", d.aniversario, "ex.: 25/11") + f("rhe-adm", "Data de admissão", d.data_admissao, "", "date") +
-    '<p style="font-size:12px;color:var(--muted)">E-mail, telefone, celular, cargo e matrícula são gravados no Odoo. Aniversário e admissão ficam só no portal. Departamento e gestor ainda se alteram no Odoo.</p></div>',
+    '<p style="font-size:12px;color:var(--muted)">Nome, e-mail, telefone, celular, cargo e matrícula são gravados no Odoo. Aniversário e admissão ficam só no portal. Departamento e gestor ainda se alteram no Odoo.</p></div>',
     "Salvar", async () => {
       const v = id => document.getElementById(id).value.trim(), liga = document.getElementById("rhe-ativo").checked;
       let dt = null;
       if (eraAtivo && !liga) { dt = v("rhe-dsaida"); if (!dt) throw new Error("Informe a data de desligamento."); }
-      const campos = { work_email: v("rhe-mail"), telefone_trabalho: v("rhe-tel"), celular: v("rhe-cel"), job_title: v("rhe-cargo"), matricula: v("rhe-mat"), aniversario: v("rhe-aniv"), data_admissao: v("rhe-adm") };
-      const orig = { work_email: d.work_email, telefone_trabalho: d.telefone_trabalho, celular: d.celular, job_title: d.job_title || d.cargo_oficial, matricula: d.matricula, aniversario: d.aniversario, data_admissao: d.data_admissao };
+      const campos = { name: v("rhe-nome"), work_email: v("rhe-mail"), telefone_trabalho: v("rhe-tel"), celular: v("rhe-cel"), job_title: v("rhe-cargo"), matricula: v("rhe-mat"), aniversario: v("rhe-aniv"), data_admissao: v("rhe-adm") };
+      const orig = { name: d.name, work_email: d.work_email, telefone_trabalho: d.telefone_trabalho, celular: d.celular, job_title: d.job_title || d.cargo_oficial, matricula: d.matricula, aniversario: d.aniversario, data_admissao: d.data_admissao };
       if (Object.keys(campos).some(k => (campos[k] || "") !== (orig[k] || ""))) {
         const r = await rhCall("pessoa_editar", { id: p.id, campos });
         if (r.dados) p.dados = r.dados;
@@ -1500,6 +1524,16 @@ async function rhCarregarLotes() {
     });
   } catch (e) { box.innerHTML = '<div class="rh-vazio">' + esc(e.message) + '</div>'; }
 }
+function rhProgresso(el, o) {
+  const pct = Math.max(0, Math.min(100, Math.round(o.pct || 0)));
+  el.style.minHeight = "0";
+  el.innerHTML = '<div class="rh-prog' + (o.estado ? " " + o.estado : "") + '" role="status" aria-live="polite"><div class="rh-prog-top"><span class="rh-prog-spin" aria-hidden="true"></span>' +
+    '<div class="rh-prog-txt">' + esc(o.titulo) + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</div>' +
+    (o.estado === "erro" ? "" : '<span class="rh-prog-pct">' + pct + '%</span>') + '</div>' +
+    (o.estado === "erro" ? "" : '<div class="rh-prog-bar"><div class="rh-prog-fill" style="width:' + pct + '%"></div></div>') +
+    (o.enviados == null ? "" : '<div class="rh-prog-chips"><span class="rh-prog-chip ok"><b>' + o.vinculados + '</b> vinculados</span><span class="rh-prog-chip warn"><b>' + (o.enviados - o.vinculados) + '</b> sem vínculo</span><span class="rh-prog-chip"><b>' + o.enviados + '</b> enviados</span></div>') +
+    '</div>';
+}
 async function rhImportar() {
   const prog = document.getElementById("rh-i-prog"), btn = document.getElementById("rh-i-btn");
   const file = document.getElementById("rh-i-file").files[0];
@@ -1510,14 +1544,14 @@ async function rhImportar() {
   btn.disabled = true;
   const lotes = {}; const res = { enviados: 0, vinculados: 0, duplicados: 0, ignoradas: 0, semComp: 0 };
   try {
-    prog.textContent = "Carregando leitor de PDF…";
+    rhProgresso(prog, { titulo: "Carregando leitor de PDF…", pct: 0 });
     await Promise.all([rhLoadScript(RH_LIBS.pdfjs), rhLoadScript(RH_LIBS.pdflib)]);
     pdfjsLib.GlobalWorkerOptions.workerSrc = RH_LIBS.pdfjsWorker;
     const buf = new Uint8Array(await file.arrayBuffer());
     const pdf = await pdfjsLib.getDocument({ data: buf.slice() }).promise;
     const src = await PDFLib.PDFDocument.load(buf);
     for (let i = 1; i <= pdf.numPages; i++) {
-      prog.textContent = "Lendo página " + i + " de " + pdf.numPages + "… (" + res.enviados + " enviadas)";
+      rhProgresso(prog, { titulo: "Lendo recibos…", sub: "Página " + i + " de " + pdf.numPages, pct: (i - 1) / pdf.numPages * 100, enviados: res.enviados, vinculados: res.vinculados });
       const page = await pdf.getPage(i);
       const r = await rhLerPagina(page);
       if (!r.matricula && !r.nome) { res.ignoradas++; continue; }
@@ -1536,9 +1570,9 @@ async function rhImportar() {
     if (res.duplicados) msg += " " + res.duplicados + " já existiam e foram ignorados.";
     if (res.ignoradas) msg += " " + res.ignoradas + " páginas sem recibo foram ignoradas.";
     if (res.semComp) msg += " " + res.semComp + " páginas sem competência: preencha o campo Competência e envie de novo.";
-    prog.textContent = msg;
+    rhProgresso(prog, { estado: "fim", titulo: "Pronto: " + res.enviados + " recibos lidos", sub: msg.replace(/^\d+ recibos lidos \(\d+ vinculados pela matrícula\)\.\s*/, "") || (res.vinculados + " vinculados pela matrícula."), pct: 100, enviados: res.enviados, vinculados: res.vinculados });
     if (ids.length === 1) await rhConferirLote(ids[0]); else await rhCarregarLotes();
-  } catch (e) { prog.textContent = "Erro: " + e.message; await rhCarregarLotes(); }
+  } catch (e) { rhProgresso(prog, { estado: "erro", titulo: "Erro na importação", sub: e.message }); await rhCarregarLotes(); }
   finally { btn.disabled = false; }
 }
 let rhPessoasMin = null;
