@@ -1,6 +1,6 @@
 // Edge Function: avisos-api (popups de parabéns do portal)
 // Autenticação: JWT da portal-auth (mesmo JWT_SECRET). Dados só via service_role.
-// Ações: aviso_hoje (popup de quem entrou), aviso_visto (marca como visto no dia) e central (sino: colaborador e RH).
+// Ações: aviso_hoje (popup de quem entrou), aviso_visto (marca como visto no dia) central (sino: colaborador e RH) e ausencias (RH cadastra folga/férias: ausencia_listar, ausencia_criar, ausencia_cancelar).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = "https://igsoruvlyvydocdfatde.supabase.co";
@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
     const token = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
     const pl = token ? await verifyJWT(token) : null;
     if (!pl) return err("Não autenticado", H, 401);
-    const { data: u } = await supabase.from("usuarios_portal").select("id, nome, ativo, odoo_employee_id").eq("id", pl.uid).maybeSingle();
+    const { data: u } = await supabase.from("usuarios_portal").select("id, username, nome, ativo, odoo_employee_id").eq("id", pl.uid).maybeSingle();
     if (!u || !u.ativo) return err("Não autenticado", H, 401);
     const b = await req.json();
     const hoje = hojeSP();
@@ -122,7 +122,54 @@ Deno.serve(async (req) => {
           }
         }
       }
+      if (rh) {
+        const lim = somaDias(hoje, 2);
+        const { data: au } = await supabase.from("portal_ausencias").select("id, odoo_employee_id, tipo, inicio, fim, obs").eq("cancelada", false).gte("inicio", hoje).lte("inicio", lim);
+        const nomes = new Map<number, any>();
+        const ids = [...new Set((au ?? []).map((x: any) => x.odoo_employee_id))];
+        if (ids.length) { const { data: es } = await supabase.from("odoo_hr_employee").select("id, name, department_name").in("id", ids); (es ?? []).forEach((e: any) => nomes.set(e.id, e)); }
+        for (const a of au ?? []) {
+          const e = nomes.get(a.odoo_employee_id); if (!e) continue;
+          const q = Math.round((Date.parse(a.inicio + "T12:00:00Z") - Date.parse(hoje + "T12:00:00Z")) / 86400000);
+          rh.push({ tipo: a.tipo, quando: q, data: a.inicio, id: a.id, emp_id: a.odoo_employee_id, nome: e.name, setor: e.department_name ?? null, inicio: a.inicio, fim: a.fim, obs: a.obs ?? null });
+        }
+        (rh as any[]).sort((x, y) => x.quando - y.quando);
+      }
       return ok({ hoje, colab, rh, nome: primeiroNome(u.nome) }, H);
+    }
+
+    // Folgas e férias: cadastro pelo RH (área rh_pessoas).
+    if (typeof b.action === "string" && b.action.startsWith("ausencia")) {
+      const { data: ar } = await supabase.from("usuario_areas").select("area_key").eq("usuario_id", u.id);
+      if (!(ar ?? []).some((x: any) => x.area_key === "rh_pessoas")) return err("Sem permissão", H, 403);
+      const dv = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "")) && new Date(String(v) + "T00:00:00Z").toISOString().slice(0, 10) === String(v);
+      if (b.action === "ausencia_listar") {
+        const { data } = await supabase.from("portal_ausencias").select("id, odoo_employee_id, tipo, inicio, fim, obs, criado_por, criado_em").eq("cancelada", false).gte("fim", somaDias(hoje, -30)).order("inicio", { ascending: true }).limit(300);
+        const ids = [...new Set((data ?? []).map((x: any) => x.odoo_employee_id))];
+        const nm = new Map<number, string>();
+        if (ids.length) { const { data: es } = await supabase.from("odoo_hr_employee").select("id, name").in("id", ids); (es ?? []).forEach((e: any) => nm.set(e.id, e.name)); }
+        return ok({ hoje, ausencias: (data ?? []).map((x: any) => ({ ...x, nome: nm.get(x.odoo_employee_id) ?? "—" })) }, H);
+      }
+      if (b.action === "ausencia_criar") {
+        const emp = Number(b.employee_id), tipo = String(b.tipo);
+        if (!Number.isInteger(emp)) return err("Escolha a pessoa", H);
+        if (!["folga", "ferias"].includes(tipo)) return err("Tipo inválido", H);
+        if (!dv(b.inicio) || !dv(b.fim)) return err("Datas inválidas", H);
+        if (b.fim < b.inicio) return err("A data final não pode ser antes da inicial", H);
+        const { data: e } = await supabase.from("odoo_hr_employee").select("id").eq("id", emp).eq("active", true).maybeSingle();
+        if (!e) return err("Pessoa não encontrada ou inativa", H, 404);
+        const { data: dup } = await supabase.from("portal_ausencias").select("id").eq("odoo_employee_id", emp).eq("cancelada", false).lte("inicio", b.fim).gte("fim", b.inicio).limit(1);
+        if (dup?.length) return err("Esta pessoa já tem folga ou férias neste período", H, 409);
+        const { error } = await supabase.from("portal_ausencias").insert({ odoo_employee_id: emp, tipo, inicio: b.inicio, fim: b.fim, obs: String(b.obs ?? "").trim().slice(0, 200) || null, criado_por: u.username });
+        if (error) return err(error.message, H, 500);
+        return ok({}, H);
+      }
+      if (b.action === "ausencia_cancelar") {
+        const { error } = await supabase.from("portal_ausencias").update({ cancelada: true }).eq("id", String(b.id));
+        if (error) return err(error.message, H, 500);
+        return ok({}, H);
+      }
+      return err("Ação desconhecida", H, 400);
     }
 
     if (b.action === "aviso_visto") {
