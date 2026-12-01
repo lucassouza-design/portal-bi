@@ -870,8 +870,8 @@ function gruposMenu() {
   const abas = m => RH_ABAS.filter(a => a.modo === m && rhAreas.includes(a.area)).map(a => ({ k: "rh:" + a.key, l: a.label, i: a.icone, fn: () => rhAbrirAba(a.key) }));
   const g = [];
   const colab = abas("colab"), rh = abas("rh");
-  if (colab.length) g.push({ k: "colab", t: "Portal do Colaborador", r: "Colab.", i: "user", itens: colab });
-  if (rh.length) g.push({ k: "rh", t: "Área do RH", r: "RH", i: "people", itens: rh });
+  if (colab.length) g.push({ k: "colab", t: "Meu cadastro", r: "Meu cad.", i: "user", itens: colab });
+  if (rh.length) g.push({ k: "rh", t: "RH", r: "RH", i: "people", itens: rh });
   if (currentPages.length) g.push({ k: "dash", t: "Dashboards", r: "Dashb.", i: "chart", itens: [...currentPages].sort((a, b) => a.label.localeCompare(b.label, "pt-BR", { sensitivity: "base" })).map(pg => ({ k: "dash:" + pg.key, l: pg.label, i: "chart", fn: () => abrirPagina(pg.key) })) });
   if (isAdmin()) g.push({ k: "admin", t: "Acessos", r: "Acessos", i: "shield", itens: [{ k: "admin", l: "Usuários e acessos", i: "shield", fn: irParaAdmin }] });
   if (massagemPreviewPermitida()) g.push({ k: "massagem", t: "Massagem", r: "Mass.", i: "wellness", itens: [{ k: "massagem", l: "Massagem e bem-estar", i: "wellness", fn: abrirMassagem }] });
@@ -968,8 +968,8 @@ function mostrarHub() {
   const nomeCurto = nomeExibicao();
   document.getElementById("hub-title").textContent = "Olá, " + nomeCurto;
   const defs = {
-    colab: { t: "Portal do Colaborador", d: "Holerites, documentos e dados cadastrais.", i: "user", fn: "irParaRH('colab')" },
-    rh: { t: "Área do RH", d: "Cadastro de pessoas, documentos e consolidado.", i: "people", fn: "irParaRH('rh')" },
+    colab: { t: "Meu cadastro", d: "Meus holerites, documentos e dados cadastrais.", i: "user", fn: "irParaRH('colab')" },
+    rh: { t: "RH", d: "Cadastro de pessoas, documentos e consolidado.", i: "people", fn: "irParaRH('rh')" },
     admin: { t: "Acessos", d: "Usuários e páginas liberadas nos dashboards.", i: "shield", fn: "irParaAdmin()" },
     dash: { t: "Dashboards", d: "Indicadores comerciais, financeiros e de operação.", i: "chart", fn: "entrarDashboards()" },
     massagem: { t: "Massagem", d: "Agende seu horário semanal de bem-estar.", i: "wellness", fn: "abrirMassagem()" }
@@ -1070,7 +1070,7 @@ async function irParaRH(modo) {
 async function rhAbrirAba(key) {
   const a = RH_ABAS.find(x => x.key === key);
   if (!a || !rhAreas.includes(a.area) || (key === "artes" && !rhAreas.includes("rh_pessoas"))) return;
-  mostrarView("rh", a.label, a.modo === "rh" ? "Área do RH" : "Portal do Colaborador");
+  mostrarView("rh", a.label, a.modo === "rh" ? "RH" : "Meu cadastro");
   marcarAtivo("rh:" + key);
   const c = document.getElementById("rh-content");
   c.innerHTML = '<div class="rh-vazio">Carregando…</div>';
@@ -1697,7 +1697,7 @@ function rhNomeOk(lido, nome) {
   return a[0] === b[0] && a[a.length - 1] === b[b.length - 1];
 }
 async function rhConferirLote(id) {
-  mostrarView("rh", "Conferência do lote", "Área do RH");
+  mostrarView("rh", "Conferência do lote", "RH");
   marcarAtivo("rh:docs");
   const c = document.getElementById("rh-content");
   c.innerHTML = '<div class="rh-vazio">Carregando…</div>';
