@@ -873,7 +873,7 @@ function gruposMenu() {
   if (colab.length) g.push({ k: "colab", t: "Portal do Colaborador", r: "Colab.", i: "user", itens: colab });
   if (rh.length) g.push({ k: "rh", t: "Área do RH", r: "RH", i: "people", itens: rh });
   if (currentPages.length) g.push({ k: "dash", t: "Dashboards", r: "Dashb.", i: "chart", itens: [...currentPages].sort((a, b) => a.label.localeCompare(b.label, "pt-BR", { sensitivity: "base" })).map(pg => ({ k: "dash:" + pg.key, l: pg.label, i: "chart", fn: () => abrirPagina(pg.key) })) });
-  if (isAdmin()) g.push({ k: "admin", t: "Administração", r: "Admin", i: "shield", itens: [{ k: "admin", l: "Usuários e acessos", i: "shield", fn: irParaAdmin }] });
+  if (isAdmin()) g.push({ k: "admin", t: "Acessos", r: "Acessos", i: "shield", itens: [{ k: "admin", l: "Usuários e acessos", i: "shield", fn: irParaAdmin }] });
   if (massagemPreviewPermitida()) g.push({ k: "massagem", t: "Massagem", r: "Mass.", i: "wellness", itens: [{ k: "massagem", l: "Massagem e bem-estar", i: "wellness", fn: abrirMassagem }] });
   const az = (a,b) => a.localeCompare(b, "pt-BR", { sensitivity: "base", numeric: true });
   g.forEach(grupo => grupo.itens.sort((a,b) => az(a.l,b.l)));
@@ -970,7 +970,7 @@ function mostrarHub() {
   const defs = {
     colab: { t: "Portal do Colaborador", d: "Holerites, documentos e dados cadastrais.", i: "user", fn: "irParaRH('colab')" },
     rh: { t: "Área do RH", d: "Cadastro de pessoas, documentos e consolidado.", i: "people", fn: "irParaRH('rh')" },
-    admin: { t: "Administração", d: "Usuários, acessos e páginas liberadas.", i: "shield", fn: "irParaAdmin()" },
+    admin: { t: "Acessos", d: "Usuários e páginas liberadas nos dashboards.", i: "shield", fn: "irParaAdmin()" },
     dash: { t: "Dashboards", d: "Indicadores comerciais, financeiros e de operação.", i: "chart", fn: "entrarDashboards()" },
     massagem: { t: "Massagem", d: "Agende seu horário semanal de bem-estar.", i: "wellness", fn: "abrirMassagem()" }
   };
@@ -1775,7 +1775,7 @@ function rhDesenharConsolidado(c) {
 }
 // ── Admin ──
 async function irParaAdmin() {
-  mostrarView("admin", "Usuários e acessos", "Administração");
+  mostrarView("admin", "Usuários e acessos", "Acessos");
   marcarAtivo("admin");
   await renderAdminTable();
 }
