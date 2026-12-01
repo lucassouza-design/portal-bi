@@ -375,6 +375,35 @@
   .ap-bt { display:flex; gap:10px; justify-content:flex-end; margin-top:6px; }
   .ap-bt button { min-height:42px; min-width:96px; border-radius:12px; font-family:inherit; font-size:13.5px; font-weight:700; cursor:pointer; }
   .ap-n { border:1px solid var(--border); background:none; color:var(--muted); } .ap-s { border:0; background:linear-gradient(135deg,#0e3169,#144387); color:#fff; }
+
+  /* RH: novos layouts (modelo A) */
+  .rhx-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:12px; }
+  .rhx-kpi { background:var(--white); border:1px solid var(--border); border-radius:14px; padding:12px 14px; box-shadow:var(--card-shadow); min-width:0; }
+  .rhx-kpi b { display:block; font-size:22px; color:var(--head); line-height:1.2; } .rhx-kpi small { color:var(--muted); font-size:11.5px; }
+  .rhx-prog { height:8px; border-radius:5px; background:var(--input-bg); overflow:hidden; margin:8px 0 6px; } .rhx-prog i { display:block; height:100%; background:linear-gradient(90deg,#0e3169,#144387); border-radius:5px; }
+  .rhx-seg { display:inline-flex; gap:4px; } .rhx-seg button { border:1px solid var(--border); background:var(--white); color:var(--text); border-radius:10px; padding:0 12px; min-height:36px; font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; } .rhx-seg button[aria-pressed="true"] { border-color:var(--navy); color:var(--navy); box-shadow:0 0 0 2px rgba(20,67,135,.18); }
+  .rhx-seg button:focus-visible, .rhx-tpl:focus-visible, .rhx-drop:focus-visible { outline:2px solid var(--navy); outline-offset:2px; }
+  .rhx-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:12px; }
+  .rhx-pc { display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; padding:16px 10px; border:1px solid var(--border); border-radius:14px; background:var(--input-bg); cursor:pointer; font:inherit; color:inherit; min-width:0; }
+  .rhx-pc:hover { border-color:var(--navy); } .rhx-pc .avatar { width:54px; height:54px; font-size:17px; } .rhx-pc b { font-size:13.5px; } .rhx-pc small { color:var(--muted); font-size:12px; }
+  .rhx-tpls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+  .rhx-tpl { border:2px solid var(--border); border-radius:14px; background:var(--white); padding:10px; cursor:pointer; text-align:left; font:inherit; color:inherit; display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .rhx-tpl[aria-pressed="true"] { border-color:var(--navy); box-shadow:0 0 0 3px rgba(20,67,135,.18); }
+  .rhx-tpl .mini { aspect-ratio:4/5; max-height:230px; width:100%; border-radius:9px; position:relative; overflow:hidden; background:linear-gradient(170deg,#0e3169 0 46%,#e9eef7 46%); }
+  .rhx-tpl .mini::before { content:""; position:absolute; left:50%; top:22%; width:34%; aspect-ratio:1; border-radius:50%; background:#dbe6f7; transform:translateX(-50%); border:3px solid #f1c979; }
+  .rhx-tpl .mini::after { content:""; position:absolute; left:18%; right:18%; bottom:16%; height:8px; border-radius:4px; background:#0e3169; opacity:.8; }
+  .rhx-tpl .mini.b { background:linear-gradient(170deg,#003B7A 0 40%,#fff8e8 40%); } .rhx-tpl .mini.c { background:linear-gradient(170deg,#1f6f8b 0 46%,#eaf6f4 46%); }
+  .rhx-tpl b { font-size:13.5px; color:var(--head); } .rhx-tpl small { color:var(--muted); font-size:12px; }
+  .rhx-lbl { font-size:10.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin-bottom:4px; }
+  .rhx-2col { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; } .rhx-2col > * { min-width:0; }
+  .rhx-steps { display:flex; gap:8px; flex-wrap:wrap; align-items:center; } .rhx-step { display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:600; color:var(--muted); }
+  .rhx-step i { width:24px; height:24px; border-radius:50%; background:var(--input-bg); color:var(--navy); display:flex; align-items:center; justify-content:center; font-style:normal; font-size:12px; font-weight:700; } .rhx-step.on { color:var(--navy); } .rhx-step.on i { background:var(--navy); color:#fff; } .rhx-step + .rhx-step::before { content:""; width:24px; height:1px; background:var(--border); }
+  .rhx-drop { border:2px dashed var(--border); border-radius:16px; padding:22px 14px; text-align:center; background:var(--input-bg); cursor:pointer; } .rhx-drop.over { border-color:var(--navy); background:rgba(20,67,135,.08); } .rhx-drop b { display:block; font-size:14px; color:var(--head); margin:4px 0 2px; } .rhx-drop small { color:var(--muted); font-size:12px; }
+  .rhx-cal { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; } .rhx-cal .h { font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); text-align:center; padding:4px 0; }
+  .rhx-cal .d { min-height:74px; border:1px solid var(--border); border-radius:10px; padding:5px; font-size:12px; font-weight:700; color:var(--text); display:flex; flex-direction:column; gap:3px; background:var(--white); min-width:0; } .rhx-cal .d.off { opacity:.4; } .rhx-cal .d.hoje { border-color:var(--navy); box-shadow:0 0 0 2px rgba(20,67,135,.2); }
+  .rhx-cal .ev { border-radius:5px; padding:2px 5px; font-size:10px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .rhx-cal .ev.f { background:#fdf0dc; color:#9a5b00; } .rhx-cal .ev.v { background:#e2f4ea; color:#1d7a4a; }
+  [data-theme="dark"] .rhx-cal .ev.f { background:#4a3410; color:#ffd48a; } [data-theme="dark"] .rhx-cal .ev.v { background:#14382a; color:#7fd6a4; }
+  @media (max-width:820px) { .rhx-kpis { grid-template-columns:1fr 1fr; } .rhx-2col, .rhx-tpls { grid-template-columns:1fr; } }
   /* Central de avisos (sino) — vidro */
   .sino { position:relative; margin-left:auto; width:40px; height:40px; border-radius:50%; border:1px solid var(--border); background:var(--white); color:var(--text); cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
   .sino svg { width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
@@ -1214,6 +1243,8 @@ async function rhRenderDados(c) {
   rhDesenharMeus();
 }
 let rhPessoasFiltro = "ativos";
+let rhPessoasModo = (() => { try { return localStorage.getItem("mcpack_pes_modo") === "cards" ? "cards" : "lista"; } catch (e) { return "lista"; } })();
+function rhPessoasModoSet(m) { rhPessoasModo = m; try { localStorage.setItem("mcpack_pes_modo", m); } catch (e) {} rhDesenharPessoas(); }
 let rhPessoasCache = null;
 async function rhRenderPessoas(c) {
   const { pessoas } = await rhCall("pessoas_list");
@@ -1226,7 +1257,22 @@ function rhDesenharPessoas(c) {
   const lista = todas.filter(p => f === "todos" || (f === "ativos" ? p.active : !p.active));
   const semMat = todas.filter(p => !p.matricula && p.active).length, nAtivos = todas.filter(p => p.active).length;
   const opt = (v, t) => '<option value="' + v + '"' + (f === v ? " selected" : "") + '>' + t + '</option>';
-  c.innerHTML = '<div class="admin-card"><div class="admin-card-h">Pessoas <span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><select aria-label="Filtrar por situação" class="pes-filtro" onchange="rhPessoasFiltro=this.value;rhDesenharPessoas()">' + opt("ativos", "Ativos") + opt("arquivados", "Inativos") + opt("todos", "Todos") + '</select><span class="badge-page">' + nAtivos + ' ativos · ' + semMat + ' sem matrícula</span></span></div><div id="rh-pes-tb"></div><p style="margin-top:12px;font-size:12px;color:var(--muted)">Clique em uma pessoa para abrir o cadastro dela. Somente leitura por enquanto, exceto a foto.</p></div>';
+  const semPortal = todas.filter(p => p.active && !p.portal).length, nInat = todas.filter(p => !p.active).length;
+  const kp = (n, t) => '<div class="rhx-kpi"><b>' + n + '</b><small>' + t + '</small></div>';
+  const modo = rhPessoasModo;
+  c.innerHTML = '<div class="rhx-kpis">' + kp(nAtivos, "Pessoas ativas") + kp(nInat, "Inativas") + kp(semMat, "Sem matrícula") + kp(semPortal, "Sem acesso ao portal") + '</div>'
+    + '<div class="admin-card"><div class="admin-card-h">Pessoas <span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><select aria-label="Filtrar por situação" class="pes-filtro" onchange="rhPessoasFiltro=this.value;rhDesenharPessoas()">' + opt("ativos", "Ativos") + opt("arquivados", "Inativos") + opt("todos", "Todos") + '</select><span class="rhx-seg" role="group" aria-label="Modo de exibição"><button type="button" aria-pressed="' + (modo === "lista") + '" onclick="rhPessoasModoSet(\'lista\')">☰ Lista</button><button type="button" aria-pressed="' + (modo === "cards") + '" onclick="rhPessoasModoSet(\'cards\')">▦ Cartões</button></span></span></div><div id="rh-pes-tb"></div><p style="margin-top:12px;font-size:12px;color:var(--muted)">Clique em uma pessoa para abrir o cadastro dela.</p></div>';
+  if (modo === "cards") {
+    const box = document.getElementById("rh-pes-tb");
+    box.innerHTML = '<div class="rh-filtros"><div style="flex:1;min-width:200px"><label for="pes-q">Buscar</label><input id="pes-q" type="search" placeholder="Nome, cargo ou departamento" style="width:100%"></div></div><div class="rhx-cards" id="pes-cards"></div>';
+    const pinta = () => {
+      const q = (document.getElementById("pes-q").value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const ls = lista.filter(p => !q || (p.name + " " + (p.job_title || "") + " " + (p.department_name || "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(q));
+      document.getElementById("pes-cards").innerHTML = ls.length ? ls.map(p => '<button type="button" class="rhx-pc" onclick="rhAbrirPessoa(' + p.id + ')"><span class="avatar' + (p.foto_url ? " foto" : "") + '"' + (p.foto_url ? ' style="background-image:url(\'' + p.foto_url + '\')"' : "") + '>' + esc(iniciaisDe(p.name)) + '</span><b>' + esc(p.name) + '</b><small>' + esc(p.job_title || "—") + '</small><small>' + esc(p.department_name || "") + '</small><span class="toggle-label ' + (p.active ? "ativo" : "inativo") + '">' + (p.active ? "Ativo" : "Inativo") + '</span></button>').join("") : '<div class="rh-vazio">Ninguém encontrado.</div>';
+    };
+    document.getElementById("pes-q").oninput = pinta; pinta();
+    return;
+  }
   const portalTxt = p => p.portal ? p.portal.username + (p.portal.ativo ? "" : " · inativo") : "sem acesso";
   rhTbMount(document.getElementById("rh-pes-tb"), {
     nome: "pessoas", rows: lista,
@@ -1608,14 +1654,23 @@ function rhOpcoesCompetencia() {
 }
 async function rhRenderDocs(c) {
   const opts = '<option value="auto">Automático (pelo cabeçalho do recibo)</option>' + rhTipos.map(t => '<option value="' + esc(t.key) + '">' + esc(t.label) + '</option>').join("");
-  c.innerHTML = '<div class="admin-card"><div class="admin-card-h">Importar PDF de recibos</div>' +
+  c.innerHTML = '<div class="admin-card"><div class="rhx-steps"><div class="rhx-step on"><i>1</i>Enviar PDF</div><div class="rhx-step"><i>2</i>Conferir</div><div class="rhx-step"><i>3</i>Publicar</div></div></div>' +
+    '<div class="admin-card"><div class="admin-card-h">Importar PDF de recibos</div>' +
     '<p style="font-size:13px;color:var(--muted);margin:0 0 12px">Envie o PDF com todos os colaboradores. O portal separa uma página por pessoa, lê a matrícula e abre uma tela de conferência. Nada fica visível para o colaborador antes de você publicar.</p>' +
-    '<div class="rh-filtros"><div><label>Tipo</label><select id="rh-i-tipo">' + opts + '</select></div>' +
-    '<div><label for="rh-i-comp">Competência</label><select id="rh-i-comp">' + rhOpcoesCompetencia() + '</select></div>' +
-    '<div><label>Arquivo PDF</label><input id="rh-i-file" type="file" accept="application/pdf,.pdf" style="padding-top:8px"></div>' +
-    '<button class="btn-add" id="rh-i-btn" onclick="rhImportar()">Ler e enviar</button></div>' +
-    '<div id="rh-i-prog" style="font-size:13px;color:var(--muted);min-height:20px"></div></div>' +
+    '<div class="rhx-2col" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)"><div class="rhx-drop" id="rh-i-drop" tabindex="0" role="button" aria-label="Escolher o arquivo PDF"><div style="font-size:30px" aria-hidden="true">📄</div><b id="rh-i-nome">Arraste o PDF de recibos aqui</b><small>ou clique para escolher</small><input id="rh-i-file" type="file" accept="application/pdf,.pdf" hidden></div>' +
+    '<div style="display:grid;gap:12px;align-content:start"><div class="rh-filtros" style="margin:0;display:grid;gap:12px"><div><label>Tipo</label><select id="rh-i-tipo" style="width:100%">' + opts + '</select></div>' +
+    '<div><label for="rh-i-comp">Competência</label><select id="rh-i-comp" style="width:100%">' + rhOpcoesCompetencia() + '</select></div></div>' +
+    '<button class="btn-add" id="rh-i-btn" onclick="rhImportar()">Ler e enviar</button></div></div>' +
+    '<div id="rh-i-prog" style="font-size:13px;color:var(--muted);min-height:20px;margin-top:10px"></div></div>' +
     '<div class="admin-card" id="rh-lotes-card"><div class="admin-card-h">Lotes recentes</div><div id="rh-lotes"></div></div>';
+  const dz = document.getElementById("rh-i-drop"), fi = document.getElementById("rh-i-file"), nm = document.getElementById("rh-i-nome");
+  const mostra = () => { nm.textContent = fi.files[0] ? fi.files[0].name : "Arraste o PDF de recibos aqui"; };
+  dz.onclick = () => fi.click();
+  dz.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fi.click(); } };
+  fi.onchange = mostra;
+  dz.ondragover = e => { e.preventDefault(); dz.classList.add("over"); };
+  dz.ondragleave = () => dz.classList.remove("over");
+  dz.ondrop = e => { e.preventDefault(); dz.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f && /pdf$/i.test(f.name)) { const dt = new DataTransfer(); dt.items.add(f); fi.files = dt.files; mostra(); } };
   await rhCarregarLotes();
 }
 const RH_ST = { processando: "Enviando", conferencia: "Em conferência", publicado: "Publicado", cancelado: "Cancelado", erro: "Erro" };
@@ -1755,6 +1810,8 @@ function rhDesenharConsolidado(c) {
   const optC = '<option value="">Todas as competências</option>' + comps.map(k => '<option value="' + k + '"' + sel(k, rhConsComp) + '>' + esc(rhMesLabel(k)) + '</option>').join("");
   c.innerHTML = '<div class="admin-card"><div class="admin-card-h">Consolidado de documentos</div><div class="rh-filtros"><div><label for="rh-f-tipo">Tipo</label><select id="rh-f-tipo" onchange="rhConsTipo=this.value;rhDesenharConsolidado()">' + optT + '</select></div><div><label for="rh-f-comp">Competência</label><select id="rh-f-comp" onchange="rhConsComp=this.value;rhDesenharConsolidado()">' + optC + '</select></div></div><div id="rh-cons-tabela"></div></div>';
   const docs = rhConsDocs.filter(d => (!rhConsTipo || d.tipo_key === rhConsTipo) && (!rhConsComp || d.competencia === rhConsComp));
+  const porTipo = rhTipos.map(t => { const ds = docs.filter(d => d.tipo_key === t.key), pub = ds.filter(d => d.status === "publicado"), vis = pub.filter(d => d.visto_em); return { t, n: ds.length, pub: pub.length, vis: vis.length }; }).filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, 4);
+  if (porTipo.length) c.insertAdjacentHTML("afterbegin", '<div class="rhx-kpis">' + porTipo.map(x => { const pct = x.pub ? Math.round(x.vis / x.pub * 100) : 0; return '<div class="rhx-kpi"><small>' + esc(x.t.label) + '</small><b>' + x.pub + ' <span style="font-size:12px;font-weight:600;color:var(--muted)">de ' + x.n + ' publicados</span></b><div class="rhx-prog"><i style="width:' + pct + '%"></i></div><small>' + pct + '% já viram</small></div>'; }).join("") + '</div>');
   const box = document.getElementById("rh-cons-tabela");
   if (!docs.length) { box.innerHTML = '<div class="rh-vazio">Nenhum documento ainda.</div>'; return; }
   const emp = d => d.odoo_hr_employee || {};
@@ -2001,6 +2058,15 @@ async function rhRenderArtes(c) {
   const lista=pessoas.filter(p=>p.active);
   c.innerHTML='<div class="admin-card"><div class="admin-card-h">Central de Artes · RH</div><div class="rh-filtros"><div><label>Tipo de arte</label><select id="arte-tipo"><option value="aniv">Aniversário</option><option value="empresa">Tempo de empresa</option><option value="ferias">Férias</option></select></div><div><label>Colaborador</label><div style="position:relative"><select id="arte-pessoa" hidden style="display:none"></select><button type="button" id="arte-pessoa-trigger" aria-haspopup="listbox" aria-expanded="false" style="box-sizing:border-box;height:40px;width:280px;max-width:100%;padding:0 12px;border:1px solid var(--input-bd);border-radius:10px;background:var(--white);color:var(--text);font:inherit;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer"><span data-caption style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span><span aria-hidden="true" style="flex:none">⌄</span></button><div id="arte-pessoa-popup" hidden style="position:fixed;z-index:9999;box-sizing:border-box;border:1px solid var(--input-bd);border-radius:10px;background:var(--white);padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.18)"><input type="search" placeholder="Buscar colaborador" aria-label="Buscar colaborador" style="width:100%;margin-bottom:6px"><div role="listbox" data-list style="max-height:210px;overflow:auto"></div></div></div></div><div><label>Data de referência</label><input id="arte-data" type="date"></div></div><div id="arte-ferias" class="rh-filtros" hidden><div><label>Início das férias</label><input id="arte-inicio" type="date"></div><div><label>Fim das férias</label><input id="arte-fim" type="date"></div><div style="min-width:210px;max-width:100%"><label>Responsáveis substitutos</label><details id="arte-resp" style="position:relative;width:340px;max-width:100%"><summary class="rh-arte-select-trigger" style="cursor:pointer;box-sizing:border-box;height:40px;padding:0 12px;border:1px solid var(--input-bd);border-radius:10px;background:var(--white);color:var(--text);font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:10px">Selecionar responsáveis</summary><div data-popup style="position:fixed;z-index:9999;box-sizing:border-box;border:1px solid var(--input-bd);border-radius:10px;background:var(--white);padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.18)"><input type="search" placeholder="Buscar colaborador" aria-label="Buscar colaborador" style="width:100%;margin-bottom:6px"><div data-list style="max-height:210px;overflow:auto"></div></div></details></div></div><p id="arte-eventos"></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-save" id="arte-gerar">Gerar prévia</button><button class="btn-save" id="arte-baixar" disabled>Baixar PNG</button></div><p id="arte-msg" role="status"></p><canvas id="arte-canvas" width="1080" height="1350" style="display:none;max-width:100%;width:432px;height:auto;margin:16px auto;border:1px solid #c5d0e2;border-radius:14px;box-shadow:0 10px 30px rgba(0,40,100,.18)"></canvas></div>';
   const q=id=>c.querySelector("#arte-"+id), tipo=q("tipo"), sel=q("pessoa"), data=q("data"), cv=q("canvas"), msg=q("msg"), down=q("baixar");
+  {
+    const T=[["aniv","Aniversário","Parabéns do dia",""],["empresa","Tempo de empresa","Marcos de 1 a 20 anos"," b"],["ferias","Férias","Aviso de descanso"," c"]];
+    c.insertAdjacentHTML("afterbegin",'<div class="admin-card"><div class="rhx-lbl">Passo 1</div><div class="admin-card-h" style="margin-bottom:12px">Escolha o modelo</div><div class="rhx-tpls" id="arte-tpls">'+T.map(t=>'<button type="button" class="rhx-tpl" data-t="'+t[0]+'" aria-pressed="false"><div class="mini'+t[3]+'"></div><b>'+t[1]+'</b><small>'+t[2]+'</small></button>').join("")+'</div></div>');
+    const sync=()=>c.querySelectorAll("#arte-tpls .rhx-tpl").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===tipo.value)));
+    c.querySelectorAll("#arte-tpls .rhx-tpl").forEach(b=>b.onclick=()=>{tipo.value=b.dataset.t;tipo.dispatchEvent(new Event("change",{bubbles:true}));sync()});
+    tipo.addEventListener("change",sync);sync();
+    tipo.parentElement.style.display="none";
+    const h=c.querySelectorAll(".admin-card-h")[1];if(h&&h.textContent.indexOf("Central de Artes")===0)h.innerHTML='<span><span class="rhx-lbl" style="display:block">Passo 2</span>Quem e quando</span>';
+  }
   const local=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const part=k=>local.find(x=>x.type===k).value;data.value=part("year")+"-"+part("month")+"-"+part("day");
   const dia=p=>p.data_nascimento? p.data_nascimento.slice(8,10)+"/"+p.data_nascimento.slice(5,7):String(p.aniversario||"").slice(0,5);
   const anos=(p,d)=>{if(!p.data_admissao||!d||d<p.data_admissao)return 0;return +d.slice(0,4)-+p.data_admissao.slice(0,4)-(d.slice(5)<p.data_admissao.slice(5,10)?1:0)};
@@ -2242,26 +2308,40 @@ async function avCall(action, extra) {
   return j;
 }
 const avDM = d => d.slice(8, 10) + "/" + d.slice(5, 7);
+let ausMes = null;
 async function rhRenderAusencias(c) {
   if (!rhAreas.includes("rh_pessoas")) throw new Error("Sem permissão");
   const [{ pessoas }, { ausencias, hoje }] = await Promise.all([rhCall("pessoas_list"), avCall("ausencia_listar")]);
   if (!rhAreas.includes("rh_pessoas") || !c.isConnected) return;
+  if (!ausMes) ausMes = hoje.slice(0, 7);
   const ativos = pessoas.filter(p => p.active);
+  const MESES_ = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const [ay, am] = ausMes.split("-").map(Number);
+  const primeiro = new Date(Date.UTC(ay, am - 1, 1)), nDias = new Date(Date.UTC(ay, am, 0)).getUTCDate(), off = (primeiro.getUTCDay() + 6) % 7;
+  const primeiroNome_ = n => String(n || "").split(" ")[0];
+  let cel = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map(x => '<div class="h">' + x + '</div>').join("");
+  for (let k = 0; k < Math.ceil((off + nDias) / 7) * 7; k++) {
+    const dia = k - off + 1, ok_ = dia >= 1 && dia <= nDias;
+    const iso = ok_ ? ausMes + "-" + String(dia).padStart(2, "0") : "";
+    const evs = ok_ ? ausencias.filter(a => a.inicio <= iso && a.fim >= iso).map(a => '<div class="ev ' + (a.tipo === "ferias" ? "v" : "f") + '" title="' + esc(a.nome) + '">' + esc(primeiroNome_(a.nome)) + ' · ' + (a.tipo === "ferias" ? "férias" : "folga") + '</div>').join("") : "";
+    cel += '<div class="d' + (ok_ ? "" : " off") + (iso === hoje ? " hoje" : "") + '">' + (ok_ ? dia : "") + evs + '</div>';
+  }
   const lin = a => '<tr><td>' + (a.tipo === "ferias" ? "🌴 Férias" : "🏖️ Folga") + '</td><td>' + esc(a.nome) + '</td><td>' + avDM(a.inicio) + (a.fim !== a.inicio ? " a " + avDM(a.fim) : "") + '</td><td>' + esc(a.obs || "") + '</td><td><button type="button" class="btn-top" style="color:var(--navy);border-color:var(--border);background:var(--white);min-height:34px" data-id="' + a.id + '">Cancelar</button></td></tr>';
-  c.innerHTML = '<div class="admin-card"><div class="admin-card-h">Folgas e férias · RH</div>'
-    + '<p style="margin:0 0 12px;color:var(--muted);font-size:13px">Cadastre aqui. O RH recebe o aviso no sino 2 dias antes, 1 dia antes e no dia em que a pessoa entra de folga ou férias, para avisar a equipe.</p>'
-    + '<div class="rh-filtros"><div><label>Tipo</label><select id="au-tipo"><option value="folga">Folga (day off)</option><option value="ferias">Férias</option></select></div>'
-    + '<div><label>Pessoa</label><select id="au-pessoa"><option value="">Escolha…</option>' + ativos.map(p => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join("") + '</select></div>'
-    + '<div><label>Início</label><input type="date" id="au-ini" value="' + hoje + '"></div><div><label>Fim</label><input type="date" id="au-fim" value="' + hoje + '"></div>'
-    + '<div><label>Observação</label><input type="text" id="au-obs" maxlength="200" placeholder="Ex.: cobertura Renato"></div>'
-    + '<div><button type="button" class="btn-top on" id="au-add" style="background:var(--navy);color:#fff;border-color:var(--navy)">Cadastrar</button></div></div>'
-    + '<div id="au-msg" role="status" style="font-size:13px;color:var(--muted);min-height:20px;margin-bottom:8px"></div>'
-    + (ausencias.length ? '<div style="overflow:auto"><table class="rh-tbl" style="width:100%;border-collapse:collapse;font-size:13.5px"><thead><tr style="text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase"><th>Tipo</th><th>Pessoa</th><th>Período</th><th>Observação</th><th></th></tr></thead><tbody>' + ausencias.map(lin).join("") + '</tbody></table></div>' : '<div class="rh-vazio">Nenhuma folga ou férias cadastrada.</div>')
-    + '</div>';
+  c.innerHTML = '<div class="rhx-2col" style="grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:start"><div class="admin-card"><div class="admin-card-h"><span>' + MESES_[am - 1].replace(/^./, x => x.toUpperCase()) + ' de ' + ay + '</span><span class="rhx-seg"><button type="button" id="au-ant" aria-label="Mês anterior">‹</button><button type="button" id="au-prox" aria-label="Próximo mês">›</button></span></div>'
+    + '<div style="display:flex;gap:14px;font-size:12px;color:var(--muted);margin:0 0 10px"><span>🟧 Folga</span><span>🟩 Férias</span></div><div class="rhx-cal">' + cel + '</div></div>'
+    + '<div class="admin-card"><div class="admin-card-h">Cadastrar</div><p style="margin:0 0 12px;color:var(--muted);font-size:13px">O RH recebe o aviso no sino 2 dias antes, 1 dia antes e no dia.</p>'
+    + '<div class="rh-filtros" style="display:grid;gap:12px;margin:0"><div><label>Tipo</label><select id="au-tipo" style="width:100%"><option value="folga">Folga (day off)</option><option value="ferias">Férias</option></select></div>'
+    + '<div><label>Pessoa</label><select id="au-pessoa" style="width:100%"><option value="">Escolha…</option>' + ativos.map(p => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join("") + '</select></div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label>Início</label><input type="date" id="au-ini" value="' + hoje + '" style="width:100%"></div><div><label>Fim</label><input type="date" id="au-fim" value="' + hoje + '" style="width:100%"></div></div>'
+    + '<div><label>Observação</label><input type="text" id="au-obs" maxlength="200" placeholder="Ex.: cobertura Renato" style="width:100%"></div>'
+    + '<button type="button" class="btn-add" id="au-add">Cadastrar</button></div><div id="au-msg" role="status" style="font-size:13px;color:var(--muted);min-height:20px;margin-top:8px"></div></div></div>'
+    + '<div class="admin-card"><div class="admin-card-h">Lançamentos</div>' + (ausencias.length ? '<div style="overflow:auto"><table class="rh-tbl" style="width:100%;border-collapse:collapse;font-size:13.5px"><thead><tr style="text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase"><th>Tipo</th><th>Pessoa</th><th>Período</th><th>Observação</th><th></th></tr></thead><tbody>' + ausencias.map(lin).join("") + '</tbody></table></div>' : '<div class="rh-vazio">Nenhuma folga ou férias cadastrada.</div>') + '</div>';
   const q = id => c.querySelector("#au-" + id), msg = q("msg");
+  const moveMes = d => { const dt = new Date(Date.UTC(ay, am - 1 + d, 1)); ausMes = dt.getUTCFullYear() + "-" + String(dt.getUTCMonth() + 1).padStart(2, "0"); rhAbrirAba("ausencias"); };
+  q("ant").onclick = () => moveMes(-1); q("prox").onclick = () => moveMes(1);
   q("ini").onchange = () => { if (q("fim").value < q("ini").value) q("fim").value = q("ini").value; };
   q("add").onclick = async () => {
-    msg.textContent = "Salvando…";
+    msg.style.color = "var(--muted)"; msg.textContent = "Salvando…";
     try {
       await avCall("ausencia_criar", { tipo: q("tipo").value, employee_id: q("pessoa").value, inicio: q("ini").value, fim: q("fim").value, obs: q("obs").value });
       snCarregar(); rhAbrirAba("ausencias");
