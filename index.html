@@ -1973,7 +1973,7 @@ async function rhRenderArtes(c) {
   const cache=new Map();
   const base=async t=>{if(!cache.has(t)){const im=await image(arquivos[t]);if(im.naturalWidth!==1080||im.naturalHeight!==1350)throw Error("Dimensão inesperada do template.");const tmp=document.createElement("canvas");tmp.width=1080;tmp.height=1350;const ctx=tmp.getContext("2d",{willReadFrequently:true});ctx.drawImage(im,0,0);cache.set(t,ctx.getImageData(0,0,1080,1350))}return cache.get(t)};
   // Template "Tempo de empresa": desenhado por inteiro (marca MCPack: azul #003B7A, ouro #F1C979, Poppins), com linha de marcos.
-  const MARCOS_EMPRESA=[[0,"Entrada","Chegou"],[1,"1 ano","Aprendiz"],[5,"5 anos","Veterano"],[10,"10 anos","Lenda"],[15,"15 anos","Mestre dos magos"],[20,"20 anos","Lendário"]];
+  const MARCOS_EMPRESA=[[0,"Entrada","Chegou"],[1,"1 ano","Aprendiz"],[5,"5 anos","Veterano"],[10,"10 anos","Referência"],[15,"15 anos","Mestre"],[20,"20 anos","Lenda MCPack"]];
   async function desenharEmpresa(g,p,n){
     if(!p.foto_url)throw Error("Colaborador sem foto cadastrada.");
     const [logo,simb,fim]=await Promise.all([image("logo_mcpack_horizontal_branco.png"),image("simbolo_mcpack_branco.png"),image(p.foto_url)]);
