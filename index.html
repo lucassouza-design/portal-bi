@@ -717,7 +717,7 @@ const ICONES = {
 };
 function svgIcone(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONES[n] || "") + '</svg>'; }
 // Prévia visual: sem dados pessoais ou operações de reserva. Não é autorização de API.
-function massagemPreviewPermitida() { return !!currentToken && ["lucas.souza","lucas.souza@mcpack.com.br"].includes(String(currentUser || "").toLowerCase()) && isAdmin(); }
+function massagemPreviewPermitida() { return !!currentToken && ["lucas.souza","lucas.souza@mcpack.com.br","vania.vasconcellos"].includes(String(currentUser || "").toLowerCase()) && isAdmin(); }
 function entradasDisponiveis() {
   const e = [];
   if (rhAreas.includes("colaborador")) e.push("colab");
