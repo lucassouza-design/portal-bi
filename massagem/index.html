@@ -54,7 +54,7 @@ function proxLiberacao(temAgenda){const h=isoHoje(),dow=utc(h).getUTCDay();if(do
 let last=null,busy=false,filtro="todos";
 function reservas(){return new Map(((last&&last.bookings)||[]).map(b=>[b.slot,b.name]))}
 function renderHome(){const h=isoHoje(),d=last;$("hojeK").textContent=fmtDia(h);
- const l=proxLiberacao(d&&d.ok?!!d.date:undefined);$("proxLib").textContent=fmtDia(l)+" se todos preencherem; senão, "+fmtDia(addDias(l,1))+".";
+ const l=proxLiberacao(d&&d.ok?!!d.date:undefined);$("proxLib").textContent=fmtDia(l)+", a partir das 09:10. Nos primeiros 30 min só quem esteve na reunião reserva; depois fica livre para todos.";
  $("hojeNota").textContent="";$("tAg").textContent="—";$("tLv").textContent="—";$("proxAg").textContent="—";
  if(!d){$("hojeSt").textContent="Consultando agenda…";$("hojeSt").className="big off";return}
  if(d.erro){$("hojeSt").textContent=d.titulo;$("hojeSt").className="big off";$("hojeNota").textContent=d.erro;return}
