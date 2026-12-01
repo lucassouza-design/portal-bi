@@ -1408,7 +1408,7 @@ function rhParseRecibo(texto) {
   const c = up.match(/(JANEIRO|FEVEREIRO|MARCO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO)\s*\/\s*(\d{4})/);
   if (c) r.competencia = c[2] + "-" + String(RH_MESES[c[1].toLowerCase()]).padStart(2, "0");
   if (/\bADTO\b|ADIANTAMENTO/.test(up) && !/\bFOLHA MENSAL\b/.test(up)) r.tipo = "adiantamento";
-  else if (/13\s*[O°]?\s*SAL|DECIMO\s+TERCEIRO/.test(up)) r.tipo = "13o";
+  else if (/13\s*[Oº°]?[\s.]*SAL|DECIMO\s+TERCEIRO/.test(up)) r.tipo = "13o";
   else if (/\bFERIAS\b/.test(up)) r.tipo = "ferias";
   else r.tipo = "holerite";
   return r;
