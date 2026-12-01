@@ -1,6 +1,6 @@
 {
-  "name": "Massagem e bem-estar MCPack",
-  "short_name": "Massagem",
+  "name": "MCPack Bem-Estar",
+  "short_name": "MCPack Bem-Estar",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
