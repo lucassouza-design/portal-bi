@@ -1,34 +1,86 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#144387"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Bem-Estar MCPack"><meta name="mobile-web-app-capable" content="yes"><title>Bem-Estar MCPack</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg"><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet"><style>
+
 *{box-sizing:border-box}body{margin:0;background:#f1f4f8;color:#12356b;font:14px Poppins,system-ui,sans-serif}main{max-width:520px;margin:auto;padding:20px 16px calc(28px + env(safe-area-inset-bottom))}header{display:flex;align-items:center;gap:12px;margin:8px 0 24px}header{flex-direction:column;text-align:center;gap:12px}.brand-logos{display:flex;align-items:center;justify-content:center;gap:20px;width:100%}.brand-logos img{display:block;object-fit:contain;flex:none;height:auto}.brand-logos .mcpack-logo{width:clamp(150px,44vw,200px)}.brand-logos .terapias-logo{width:clamp(94px,25vw,120px);aspect-ratio:1;clip-path:circle(47.5% at 49% 50%)}header>div{min-width:0}h1{font-size:19px;line-height:1.3;margin:0}p{margin:5px 0;color:#58677d;font-size:12px;line-height:1.65}h2{font-size:17px;margin:0 0 8px}.card{background:white;border:1px solid #dbe2ed;border-radius:18px;padding:20px;margin-bottom:14px;box-shadow:0 6px 24px #14356b08}.top{display:flex;align-items:center;justify-content:space-between;gap:12px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:15px}.stat{background:#f1f5fa;border-radius:12px;padding:12px}.stat strong{display:block;font-size:24px}.stat span{font-size:11px;color:#58677d}.row{display:grid;grid-template-columns:62px minmax(0,1fr) auto;align-items:center;gap:12px;padding:15px 0;border-bottom:1px solid #e8edf4}.row:last-child{border:0}.hour{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}.name{font-weight:500;overflow-wrap:anywhere}.tag{font-size:10px;background:#e9f3ed;color:#246845;border-radius:20px;padding:5px 9px}.free{background:#f0f2f6;color:#58677d}button{font:inherit;color:#144387;background:#fff;border:1px solid #ccd8e8;border-radius:12px;padding:11px 14px;min-height:44px;cursor:pointer}button:focus-visible{outline:3px solid #6097df}footer{text-align:center;color:#58677d;font-size:11px;padding:8px} [hidden]{display:none!important}
-.hero-st{margin:2px 0 0;font-size:20px;font-weight:700;line-height:1.3;color:#12356b}.hero-st.off{color:#58677d}.info{display:grid;gap:10px;margin-top:16px}.info div{background:#f1f5fa;border-radius:12px;padding:12px 14px}.info small{display:block;font-size:11px;color:#58677d;margin-bottom:2px}.info strong{font-size:14px;font-weight:600;line-height:1.4}.actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}.actions button{flex:1 1 140px}button.pri{background:#144387;color:#fff;border-color:#144387;font-weight:600}button.pri:focus-visible{outline-offset:2px}.note{margin-top:12px;font-size:12px;color:#58677d}
-</style></head><body><main><header><div class="brand-logos"><img class="mcpack-logo" src="./Logo%20-%20Vertical.png" alt="Equipamentos MCPack"><img class="terapias-logo" src="./logo-maos-abertas-terapias.jpeg" alt="Mãos Abertas Terapias"></div><div><h1>Bem-Estar MCPack</h1><p>Programa de qualidade de vida MCPack</p></div></header>
-<section class="card" id="hoje" aria-live="polite"><div class="top"><div><h2>Hoje</h2><p id="hojeData"></p></div></div><p class="hero-st off" id="hojeSt">Consultando agenda…</p><p class="note" id="hojeNota" hidden></p><div class="info"><div><small>Próximo agendamento</small><strong id="proxAg">—</strong></div><div><small>Próxima liberação da lista</small><strong id="proxLib">—</strong></div></div><div class="actions"><button id="ver" class="pri" type="button">Ver agenda</button><button id="refresh" type="button" aria-label="Atualizar agenda">Atualizar</button></div></section>
-<section class="card" id="agenda" hidden><div class="top"><div><h2>Agenda de atendimentos</h2><p id="date"></p></div></div><div class="stats"><div class="stat"><strong id="booked">0</strong><span>Agendados</span></div><div class="stat"><strong id="free">16</strong><span>Livres</span></div></div><div id="rows"></div></section>
-<section class="card" id="instCard"><h2>Instalar no celular</h2><p>Android: no Chrome, abra o menu e escolha Instalar aplicativo ou Adicionar à tela inicial. iPhone: no Safari, toque em Compartilhar e Adicionar à Tela de Início.</p><button id="install" hidden>Instalar aplicativo</button><p>Use somente o link privado enviado pela MCPack.</p></section><footer>Bem-Estar MCPack · Somente consulta</footer></main><script>
+html,body{height:100%}body{overflow-x:hidden}
+.scr{display:none}.scr.on{display:block}
+.card{margin-bottom:0}
+.k{font-size:10px;letter-spacing:.08em;font-weight:700;color:#58677d;text-transform:uppercase}
+.big{font-size:20px;font-weight:700;margin:4px 0 0;line-height:1.25}.big.off{color:#58677d}.mut{color:#58677d;font-size:12px;margin:4px 0 0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.tile{background:#fff;border:1px solid #dbe2ed;border-radius:16px;padding:12px}.tile strong{display:block;font-size:26px;line-height:1.1;margin-top:2px}.tile small{font-size:11px;color:#58677d}
+.row2{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid #dbe2ed;border-radius:16px;padding:12px 14px;margin-top:10px}.ic{width:38px;height:38px;border-radius:12px;background:#e8eefb;display:grid;place-items:center;flex:none}.ic svg{width:20px;height:20px;stroke:#144387;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.row2 b{font-size:13px;display:block}.row2 span{font-size:12px;color:#58677d;line-height:1.5}
+.btns{display:flex;gap:8px;margin-top:14px}.btns button{flex:1}button.pri{background:#144387;color:#fff;border-color:#144387;font-weight:600}
+.note{margin-top:8px;font-size:12px;color:#58677d}
+/* tela Ver agenda: cabeçalho fixo, lista com barra de rolagem */
+#ag.on{display:flex;flex-direction:column;height:calc(100dvh - 48px - env(safe-area-inset-bottom));min-height:420px}
+.bar{display:flex;align-items:center;gap:10px;margin:2px 0 12px}.bar button{width:40px;height:40px;min-height:40px;border-radius:12px;font-size:20px;line-height:1;padding:0;display:grid;place-items:center}.bar b{font-size:16px}
+.chip{display:inline-flex;gap:6px;align-items:center;background:#e8eefb;color:#144387;font-size:12px;font-weight:600;border-radius:99px;padding:6px 12px;align-self:flex-start}
+.flt{display:flex;gap:6px;margin:12px 0 8px}.flt button{min-height:36px;font-size:12px;font-weight:600;border-radius:99px;padding:7px 14px;color:#58677d}.flt button[aria-pressed="true"]{background:#144387;color:#fff;border-color:#144387}
+#lista{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:6px;scrollbar-width:thin;scrollbar-color:#144387 #dbe2ed;border-radius:8px}
+#lista::-webkit-scrollbar{width:8px}#lista::-webkit-scrollbar-track{background:#dbe2ed;border-radius:8px}#lista::-webkit-scrollbar-thumb{background:#144387;border-radius:8px}
+.hr{font-size:11px;font-weight:700;color:#58677d;letter-spacing:.06em;margin:12px 2px 6px}.hr:first-child{margin-top:2px}
+.slot{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center;background:#fff;border:1px solid #dbe2ed;border-radius:14px;padding:9px 12px;margin-bottom:6px}.slot.fr{background:transparent;border-style:dashed}
+.slot .t{font-weight:700;font-size:13.5px;font-variant-numeric:tabular-nums}.slot .n{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px;font-weight:500}.slot .n span:last-child{overflow-wrap:anywhere}.slot .n em{font-style:normal;color:#8a97ab}.slot.fr .t{color:#8a97ab}
+.av{width:26px;height:26px;border-radius:50%;background:#144387;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;flex:none}
+.tag{font-size:10px;background:#e9f3ed;color:#246845;border-radius:20px;padding:5px 9px;font-weight:600}.tag.free{background:#f0f2f6;color:#58677d}
+.upd{text-align:center;font-size:11px;color:#58677d;margin-top:10px}
+.vazio{text-align:center;color:#58677d;font-size:13px;padding:24px 8px}
+</style></head><body><main>
+<div class="scr on" id="home"><header><div class="brand-logos"><img class="mcpack-logo" src="./Logo%20-%20Vertical.png" alt="Equipamentos MCPack"><img class="terapias-logo" src="./logo-maos-abertas-terapias.jpeg" alt="Mãos Abertas Terapias"></div><div><h1>Bem-Estar MCPack</h1><p>Programa de qualidade de vida MCPack</p></div></header>
+<section class="card" aria-live="polite"><div class="k" id="hojeK">Hoje</div><p class="big off" id="hojeSt">Consultando agenda…</p><p class="mut" id="hojeNota"></p></section>
+<div class="tiles"><div class="tile"><small>Agendados hoje</small><strong id="tAg">—</strong></div><div class="tile"><small>Livres hoje</small><strong id="tLv">—</strong></div></div>
+<div class="row2"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></div><div><b>Próximo agendamento</b><span id="proxAg">—</span></div></div>
+<div class="row2"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div><b>Próxima liberação da lista</b><span id="proxLib">—</span></div></div>
+<div class="btns"><button id="ver" class="pri" type="button">Ver agenda</button><button id="refresh" type="button">Atualizar</button></div>
+<section class="card" id="instCard" style="margin-top:14px"><h2>Instalar no celular</h2><p>Android: no Chrome, abra o menu e escolha Instalar aplicativo ou Adicionar à tela inicial. iPhone: no Safari, toque em Compartilhar e Adicionar à Tela de Início.</p><button id="install" hidden>Instalar aplicativo</button><p>Use somente o link privado enviado pela MCPack.</p></section>
+<footer>Bem-Estar MCPack · Somente consulta</footer></div>
+<div class="scr" id="ag"><div class="bar"><button id="voltar" type="button" aria-label="Voltar">‹</button><b>Agenda de atendimentos</b></div>
+<span class="chip" id="chip">—</span>
+<div class="tiles"><div class="tile"><small>Agendados</small><strong id="booked">0</strong></div><div class="tile"><small>Livres</small><strong id="free">16</strong></div></div>
+<div class="flt" role="group" aria-label="Filtro"><button type="button" data-f="todos" aria-pressed="true">Todos</button><button type="button" data-f="ag" aria-pressed="false">Agendados</button><button type="button" data-f="lv" aria-pressed="false">Livres</button></div>
+<div id="lista" tabindex="0"></div>
+<div class="btns"><button id="refresh2" class="pri" type="button">Atualizar</button></div><div class="upd" id="upd"></div></div>
+</main><script>
 const $=id=>document.getElementById(id);let token="";try{const incoming=new URLSearchParams(location.hash.slice(1)).get("acesso");if(incoming&&/^[a-f0-9]{64}$/.test(incoming)){localStorage.setItem("massagem_access_v1",incoming);history.replaceState(null,"",location.pathname+location.search);}token=localStorage.getItem("massagem_access_v1")||"";}catch{}
 const TZ="America/Sao_Paulo",SEM=["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
 const isoHoje=()=>new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const minAgora=()=>{const p=new Intl.DateTimeFormat("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());return +p.find(x=>x.type==="hour").value*60+ +p.find(x=>x.type==="minute").value};
+const horaAgora=()=>String(Math.floor(minAgora()/60)).padStart(2,"0")+":"+String(minAgora()%60).padStart(2,"0");
 const utc=iso=>new Date(iso+"T12:00:00Z");const addDias=(iso,n)=>{const d=utc(iso);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
-const fmtDia=iso=>SEM[utc(iso).getUTCDay()]+", "+iso.slice(8,10)+"/"+iso.slice(5,7);
+const cap=t=>t[0].toUpperCase()+t.slice(1);const fmtDia=iso=>cap(SEM[utc(iso).getUTCDay()])+", "+iso.slice(8,10)+"/"+iso.slice(5,7);
 const hhmm=i=>String(9+Math.floor(i/4)).padStart(2,"0")+":"+String(i%4*15).padStart(2,"0");
-// Liberação: segunda-feira, a partir das 08h30 (após a reunião de autocuidado). Se hoje é segunda e já liberou (há agenda aberta), a próxima é na segunda seguinte.
+const ini=n=>String(n).trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
 function proxLiberacao(temAgenda){const h=isoHoje(),dow=utc(h).getUTCDay();if(dow===1&&(minAgora()<8*60+30||temAgenda===false))return h;return addDias(h,((8-dow)%7)||7)}
-let last=null,busy=false,aberta=false;
-function render(){const h=isoHoje();$("hojeData").textContent=fmtDia(h);$("hojeNota").hidden=true;
- const d=last;$("proxLib").textContent=(()=>{const l=proxLiberacao(d&&d.ok?!!d.date:undefined);return fmtDia(l)+" (se todos preencherem) ou "+fmtDia(addDias(l,1))+" (se não)"})();
- if(!d){$("hojeSt").textContent="Consultando agenda…";$("hojeSt").className="hero-st off";$("proxAg").textContent="—";return}
- if(d.erro){$("hojeSt").textContent=d.titulo;$("hojeSt").className="hero-st off";$("hojeNota").textContent=d.erro;$("hojeNota").hidden=false;$("proxAg").textContent="—";$("agenda").hidden=true;return}
- const reservas=new Map((d.bookings||[]).map(b=>[b.slot,b.name]));
- const hojeN=d.date===h?reservas.size:0;
- if(!d.date){$("hojeSt").textContent="Sem agendamentos para hoje";$("hojeSt").className="hero-st off";$("proxAg").textContent="Sem agenda aberta no momento";$("agenda").hidden=true;return}
- if(hojeN){const prim=Math.min(...reservas.keys());$("hojeSt").textContent=hojeN+(hojeN===1?" agendamento hoje":" agendamentos hoje");$("hojeSt").className="hero-st";$("hojeNota").textContent="Primeiro atendimento às "+hhmm(prim)+".";$("hojeNota").hidden=false}
- else{$("hojeSt").textContent="Sem agendamentos para hoje";$("hojeSt").className="hero-st off"}
- $("proxAg").textContent=fmtDia(d.date)+", 09h às 13h · "+(reservas.size?reservas.size+(reservas.size===1?" agendado":" agendados"):"nenhum agendado ainda");
- $("date").textContent=fmtDia(d.date);$("booked").textContent=reservas.size;$("free").textContent=16-reservas.size;
- const rows=[];for(let i=0;i<16;i++){const row=document.createElement("div");row.className="row";const hour=document.createElement("span"),name=document.createElement("span"),tag=document.createElement("span");hour.className="hour";hour.textContent=hhmm(i);name.className="name";name.textContent=reservas.get(i)||"Horário livre";tag.className="tag"+(reservas.has(i)?"":" free");tag.textContent=reservas.has(i)?"Agendado":"Livre";row.append(hour,name,tag);rows.push(row)}
- $("rows").replaceChildren(...rows);$("agenda").hidden=!aberta;$("ver").textContent=aberta?"Ocultar agenda":"Ver agenda"}
+let last=null,busy=false,filtro="todos";
+function reservas(){return new Map(((last&&last.bookings)||[]).map(b=>[b.slot,b.name]))}
+function renderHome(){const h=isoHoje(),d=last;$("hojeK").textContent=fmtDia(h);
+ const l=proxLiberacao(d&&d.ok?!!d.date:undefined);$("proxLib").textContent=fmtDia(l)+" se todos preencherem; senão, "+fmtDia(addDias(l,1))+".";
+ $("hojeNota").textContent="";$("tAg").textContent="—";$("tLv").textContent="—";$("proxAg").textContent="—";
+ if(!d){$("hojeSt").textContent="Consultando agenda…";$("hojeSt").className="big off";return}
+ if(d.erro){$("hojeSt").textContent=d.titulo;$("hojeSt").className="big off";$("hojeNota").textContent=d.erro;return}
+ if(!d.date){$("hojeSt").textContent="Sem agendamentos para hoje";$("hojeSt").className="big off";$("tAg").textContent="0";$("tLv").textContent="0";$("proxAg").textContent="Sem agenda aberta no momento";return}
+ const r=reservas(),hojeN=d.date===h?r.size:0;
+ $("tAg").textContent=hojeN;$("tLv").textContent=d.date===h?16-r.size:0;
+ if(hojeN){$("hojeSt").textContent=hojeN+(hojeN===1?" agendamento hoje":" agendamentos hoje");$("hojeSt").className="big";$("hojeNota").textContent="Primeiro atendimento às "+hhmm(Math.min(...r.keys()))+".";}
+ else{$("hojeSt").textContent="Sem agendamentos para hoje";$("hojeSt").className="big off";$("hojeNota").textContent="Nada marcado para este dia.";}
+ $("proxAg").textContent=fmtDia(d.date)+", 09h às 13h · "+(r.size?r.size+(r.size===1?" agendado":" agendados"):"nenhum agendado ainda")}
+function renderAgenda(){const d=last;if(!d||!d.ok||!d.date){$("chip").textContent="Sem agenda aberta";$("booked").textContent="0";$("free").textContent="16";$("lista").innerHTML='<div class="vazio">Nenhuma agenda aberta. Os horários aparecem quando a lista for liberada.</div>';return}
+ const r=reservas();$("chip").textContent=fmtDia(d.date)+" · 09h às 13h";$("booked").textContent=r.size;$("free").textContent=16-r.size;
+ const frag=document.createDocumentFragment();let alguma=false;
+ for(let g=0;g<4;g++){const bloco=[];for(let k=0;k<4;k++){const i=g*4+k,n=r.get(i);if(filtro==="ag"&&n==null)continue;if(filtro==="lv"&&n!=null)continue;bloco.push([i,n])}
+  if(!bloco.length)continue;alguma=true;const t=document.createElement("div");t.className="hr";t.textContent=(9+g)+"H";frag.append(t);
+  for(const [i,n] of bloco){const row=document.createElement("div");row.className="slot"+(n==null?" fr":"");const hr=document.createElement("span");hr.className="t";hr.textContent=hhmm(i);const nm=document.createElement("span");nm.className="n";if(n!=null){const av=document.createElement("span");av.className="av";av.textContent=ini(n);const tx=document.createElement("span");tx.textContent=n;nm.append(av,tx)}else{const em=document.createElement("em");em.textContent="Horário livre";nm.append(em)}const tag=document.createElement("span");tag.className="tag"+(n==null?" free":"");tag.textContent=n==null?"Livre":"Agendado";row.append(hr,nm,tag);frag.append(row)}}
+ if(!alguma){const v=document.createElement("div");v.className="vazio";v.textContent=filtro==="ag"?"Nenhum horário agendado.":"Nenhum horário livre.";frag.append(v)}
+ $("lista").replaceChildren(frag);$("upd").textContent="Atualizado às "+horaAgora()+" · atualiza sozinho a cada 15 s"}
+function render(){renderHome();renderAgenda()}
 async function refresh(){if(busy)return;if(!token){last={erro:"Abra o link de acesso enviado pela MCPack uma vez neste aparelho para ver a agenda.",titulo:"Acesso à agenda pendente"};render();return}busy=true;try{const r=await fetch("https://igsoruvlyvydocdfatde.supabase.co/functions/v1/massagem-renata",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:"{}",cache:"no-store"});const d=await r.json();if(!r.ok||!d.ok){last={erro:r.status===401?"Acesso inválido ou expirado. Solicite um novo link à MCPack.":"Não foi possível consultar a agenda. Tente novamente.",titulo:r.status===401?"Acesso inválido ou expirado":"Agenda indisponível"};}else last=d;}catch{last={erro:"A agenda não está disponível offline. Verifique a internet.",titulo:"Sem conexão"}}finally{busy=false;render()}}
-$("ver").onclick=()=>{if(last&&last.erro){return}if(last&&last.ok&&!last.date){$("hojeNota").textContent="Nenhuma agenda aberta. Os horários aparecem quando a lista for liberada.";$("hojeNota").hidden=false;return}aberta=!aberta;render();if(aberta)$("agenda").scrollIntoView({behavior:"smooth",block:"start"})};
-$("refresh").onclick=refresh;render();refresh();setInterval(()=>{if(!document.hidden)refresh()},15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});if(matchMedia("(display-mode: standalone)").matches||navigator.standalone===true)$("instCard").hidden=true;let installEvent;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvent=e;$("install").hidden=false;});$("install").onclick=async()=>{if(installEvent){await installEvent.prompt();installEvent=null;$("install").hidden=true;}};if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
+function tela(){const ag=location.hash==="#agenda"&&last&&last.ok&&last.date;$("home").classList.toggle("on",!ag);$("ag").classList.toggle("on",!!ag);if(ag)window.scrollTo(0,0)}
+$("ver").onclick=()=>{if(last&&last.erro)return;if(last&&last.ok&&!last.date){$("hojeNota").textContent="Nenhuma agenda aberta. Os horários aparecem quando a lista for liberada.";return}location.hash="#agenda"};
+$("voltar").onclick=()=>{if(location.hash==="#agenda")history.back();else tela()};
+window.addEventListener("hashchange",tela);
+document.querySelectorAll(".flt button").forEach(b=>b.onclick=()=>{filtro=b.dataset.f;document.querySelectorAll(".flt button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderAgenda()});
+$("refresh").onclick=refresh;$("refresh2").onclick=refresh;
+if(matchMedia("(display-mode: standalone)").matches||navigator.standalone===true)$("instCard").hidden=true;
+render();refresh().then(tela);setInterval(()=>{if(!document.hidden)refresh()},15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
+let installEvent;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvent=e;$("install").hidden=false;});$("install").onclick=async()=>{if(installEvent){await installEvent.prompt();installEvent=null;$("install").hidden=true;}};if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
 </script></body></html>
