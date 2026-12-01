@@ -41,7 +41,7 @@ html,body{height:100%}body{overflow-x:hidden}
 <div id="lista" tabindex="0"></div>
 <div class="btns"><button id="refresh2" class="pri" type="button">Atualizar</button></div><div class="upd" id="upd"></div></div>
 </main><script>
-const $=id=>document.getElementById(id);let token="";try{const incoming=new URLSearchParams(location.hash.slice(1)).get("acesso");if(incoming&&/^[a-f0-9]{64}$/.test(incoming)){localStorage.setItem("massagem_access_v1",incoming);history.replaceState(null,"",location.pathname+location.search);}token=localStorage.getItem("massagem_access_v1")||"";}catch{}
+const $=id=>document.getElementById(id);let token="";try{const h=location.hash.slice(1);const incoming=new URLSearchParams(h).get("acesso")||(/^[a-hjkmnp-z2-9]{12}$/.test(h)?h:null);if(incoming&&/^([a-f0-9]{64}|[a-hjkmnp-z2-9]{12})$/.test(incoming)){localStorage.setItem("massagem_access_v1",incoming);history.replaceState(null,"",location.pathname+location.search);}token=localStorage.getItem("massagem_access_v1")||"";}catch{}
 const TZ="America/Sao_Paulo",SEM=["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
 const isoHoje=()=>new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const minAgora=()=>{const p=new Intl.DateTimeFormat("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());return +p.find(x=>x.type==="hour").value*60+ +p.find(x=>x.type==="minute").value};
