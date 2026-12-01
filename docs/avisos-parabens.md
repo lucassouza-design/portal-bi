@@ -1,0 +1,32 @@
+# Popups de parabéns do portal
+
+Popup em vidro (liquid glass) que o colaborador vê **uma vez**, no dia do aniversário e no dia do aniversário de empresa (1 ano ou mais).
+
+## Como funciona
+1. Depois do login, o portal chama a Edge Function `avisos-api` (`aviso_hoje`).
+2. A função usa o JWT da `portal-auth`, acha o funcionário (`usuarios_portal.odoo_employee_id`) e compara o dia de hoje (fuso America/Sao_Paulo) com:
+   - `pessoas_dados_pessoais.aniversario_dia` e `aniversario_mes` (aniversário);
+   - `odoo_hr_employee.data_admissao` (tempo de empresa, anos >= 1).
+3. Se já existe linha em `portal_avisos_vistos` para o usuário, o tipo e o dia, o aviso não volta.
+4. Ao fechar o popup, o portal chama `aviso_visto` e grava a linha.
+
+## Tabela `portal_avisos_vistos`
+| Coluna | O que guarda |
+| --- | --- |
+| usuario_id | `usuarios_portal.id` de quem viu |
+| tipo | `aniversario` ou `tempo_empresa` |
+| referencia | dia do aviso (America/Sao_Paulo) |
+| visto_em | quando fechou o popup |
+
+Chave primária: (usuario_id, tipo, referencia). RLS ligado, sem policies; acesso só pela função (service_role). SQL em `supabase/migrations/20261201_portal_avisos_vistos.sql`.
+
+## Visual
+- Tempo de empresa: anel com os anos, título "Gente que faz a diferença. 💪", texto por marco (1, 5, 10, 15, 20 anos), linha de marcos (Chegou, Aprendiz, Veterano, Década de ouro, Sócio da história, Lenda MCPack) e fogos de artifício.
+- Aniversário: balões caindo; clicar estoura com confete.
+- Respeita `prefers-reduced-motion` (sem animação) e o tema claro/escuro.
+
+## Testar sem gravar (só administrador)
+Abra o portal com `#aviso=empresa:3` (anos opcionais) ou `#aviso=aniversario` na URL. O popup aparece e **não** grava em `portal_avisos_vistos`.
+
+## Rollback
+Reverter o PR e, se quiser, `drop table public.portal_avisos_vistos;` e remover a função `avisos-api`.
