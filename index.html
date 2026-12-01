@@ -1999,13 +1999,13 @@ async function rhRenderArtes(c) {
     txt(p.cargo_oficial||p.job_title||"",600,720,32,"#fff",500,416);
     // base branca
     const primeiro=String(p.name||"").trim().split(/\s+/)[0];
-    g.font="56px Poppins,sans-serif";g.textAlign="left";g.fillStyle=azul;g.fillText("🤝",64,972);txt("Gente que faz a diferença.",150,970,56,azul,700,866);
+    txt("Gente que faz a diferença.",64,990,56,azul,700,850);const tituloW=g.measureText("Gente que faz a diferença.").width;g.font="52px Poppins,sans-serif";g.textAlign="left";g.fillStyle=azul;g.fillText("💪",64+tituloW+16,988);
     const TEXTOS={1:"Que bom ter você no time. Vamos pelos próximos!",5:"Cinco anos de dedicação: você é parte do DNA MCPack.",10:"Uma década de entrega e orgulho de ter você aqui.",15:"Você ajudou a construir a MCPack que somos hoje.",20:"Vinte anos de orgulho. Obrigado por tudo que construiu."};
     const nivel=[20,15,10,5,1].find(m=>n>=m);
-    txt("Parabéns, "+primeiro+"! Hoje você completa "+n+(n===1?" ano":" anos")+" de MCPack.",64,1028,30,azul,400,950);
-    txt(TEXTOS[nivel],64,1079,30,azul,400,950);
+    txt("Parabéns, "+primeiro+"! Hoje você completa "+n+(n===1?" ano":" anos")+" de MCPack.",64,1072,30,azul,400,950);
+    txt(TEXTOS[nivel],64,1122,30,azul,400,950);
     // linha de marcos
-    const x0=120,x1=960,ly=1215,pos=a=>{for(let i=0;i<5;i++){const A=MARCOS_EMPRESA[i][0],B=MARCOS_EMPRESA[i+1][0];if(a>=A&&a<=B)return (i+(a-A)/(B-A))/5}return 1};
+    const x0=120,x1=960,ly=1195,pos=a=>{for(let i=0;i<5;i++){const A=MARCOS_EMPRESA[i][0],B=MARCOS_EMPRESA[i+1][0];if(a>=A&&a<=B)return (i+(a-A)/(B-A))/5}return 1};
     g.fillStyle="#E9EEF5";g.beginPath();g.roundRect(x0,ly-4,x1-x0,8,4);g.fill();
     g.fillStyle=ouro;g.beginPath();g.roundRect(x0,ly-4,(x1-x0)*pos(n),8,4);g.fill();
     const prox=MARCOS_EMPRESA.findIndex(m=>m[0]>n);
