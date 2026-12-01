@@ -1999,11 +1999,18 @@ async function rhRenderArtes(c) {
     txt(p.cargo_oficial||p.job_title||"",600,720,32,"#fff",500,416);
     // base branca
     const primeiro=String(p.name||"").trim().split(/\s+/)[0];
-    txt("Uma trajetória que inspira.",64,985,56,azul,700,950);
-    txt("Parabéns, "+primeiro+"! Hoje você completa "+n+(n===1?" ano":" anos")+" de MCPack.",64,1040,30,azul,400,950);
-    txt("Obrigado por cada máquina que sai da fábrica e por cada ideia nova.",64,1080,30,azul,400,950);
+    g.font="56px Poppins,sans-serif";g.textAlign="left";g.fillStyle=azul;g.fillText("🤝",64,972);txt("Gente que faz a diferença.",150,970,56,azul,700,866);
+    const TEXTOS={
+      1:["Obrigado por cada máquina e por cada ideia nova.","Um ano de entrega, aprendizado e muita parceria.","Que bom ter você no time. Vamos pelos próximos!"],
+      5:["Cinco anos de dedicação: você é parte do DNA MCPack.","Meia década construindo a MCPack ao nosso lado.","Cinco anos de experiência que fazem a diferença."],
+      10:["Uma década de história. Sua experiência é nossa base.","Dez anos de MCPack: conhecimento que ninguém substitui.","Uma década de entrega e orgulho de ter você aqui."],
+      15:["Quinze anos escrevendo a nossa história com a gente.","Quinze anos de lealdade que inspiram toda a equipe.","Você ajudou a construir a MCPack que somos hoje."],
+      20:["Vinte anos de MCPack. Sua trajetória inspira o time.","Duas décadas de história: você é a memória da MCPack.","Vinte anos de orgulho. Obrigado por tudo que construiu."]};
+    const nivel=[20,15,10,5,1].find(m=>n>=m);
+    txt("Parabéns, "+primeiro+"! Hoje você completa "+n+(n===1?" ano":" anos")+" de MCPack.",64,1028,30,azul,400,950);
+    const opcoes=TEXTOS[nivel];txt(opcoes[Math.floor(Math.random()*opcoes.length)],64,1079,30,azul,400,950);
     // linha de marcos
-    const x0=100,x1=980,ly=1160,pos=a=>{for(let i=0;i<5;i++){const A=MARCOS_EMPRESA[i][0],B=MARCOS_EMPRESA[i+1][0];if(a>=A&&a<=B)return (i+(a-A)/(B-A))/5}return 1};
+    const x0=120,x1=960,ly=1215,pos=a=>{for(let i=0;i<5;i++){const A=MARCOS_EMPRESA[i][0],B=MARCOS_EMPRESA[i+1][0];if(a>=A&&a<=B)return (i+(a-A)/(B-A))/5}return 1};
     g.fillStyle="#E9EEF5";g.beginPath();g.roundRect(x0,ly-4,x1-x0,8,4);g.fill();
     g.fillStyle=ouro;g.beginPath();g.roundRect(x0,ly-4,(x1-x0)*pos(n),8,4);g.fill();
     const prox=MARCOS_EMPRESA.findIndex(m=>m[0]>n);
@@ -2012,11 +2019,11 @@ async function rhRenderArtes(c) {
       g.fillStyle="#fff";g.beginPath();g.arc(x,ly,18,0,6.283);g.fill();
       g.fillStyle=ok?ouro:"#E9EEF5";g.beginPath();g.arc(x,ly,13,0,6.283);g.fill();
       if(ok){g.strokeStyle=azul;g.lineWidth=3;g.beginPath();g.moveTo(x-5,ly);g.lineTo(x-1,ly+4);g.lineTo(x+6,ly-4);g.stroke()}
-      const al=i===0?"left":(i===5?"right":"center"),lx=i===0?64:(i===5?1016:x);
-      txt(m[1],lx,ly+52,22,azul,i===prox?700:600,190,al);
-      txt(m[2],lx,ly+80,22,azul,i===prox?600:400,190,al);
+      const al="center",lx=x;
+      txt(m[1],lx,ly+60,22,azul,i===prox?700:600,160,al);
+      txt(m[2],lx,ly+92,22,azul,i===prox?600:400,160,al);
     });
-    txt("GENTE QUE FAZ A DIFERENÇA",64,1318,22,azul,600,600);
+    
   }
   const meses=["JANEIRO","FEVEREIRO","MARÇO","ABRIL","MAIO","JUNHO","JULHO","AGOSTO","SETEMBRO","OUTUBRO","NOVEMBRO","DEZEMBRO"];
   let gerando=false;
