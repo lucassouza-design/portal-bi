@@ -45,3 +45,10 @@ Reverter o PR e, se quiser, `drop table public.portal_avisos_vistos;` e remover 
 - Tabela `portal_ausencias` (migration `20261201_portal_ausencias.sql`): uma linha por período de folga (day off) ou férias, cadastrada pelo RH. Cancelar só marca `cancelada`.
 - Tela **Área do RH > Folgas e férias** (área `rh_pessoas`): tipo, pessoa, início, fim e observação; lista e cancela. Não aceita período sobreposto para a mesma pessoa.
 - `avisos-api`: `ausencia_listar`, `ausencia_criar`, `ausencia_cancelar` (só `rh_pessoas`). A action `central` inclui, para o RH, quem entra de folga/férias hoje, amanhã e em 2 dias ("avisar a equipe").
+
+## Apelido ("Como você quer ser chamado?")
+
+- Coluna `usuarios_portal.apelido` (migration `20261201_usuarios_portal_apelido.sql`). Nulo = primeiro nome do cadastro; o nome oficial não muda.
+- No primeiro acesso aparece a pergunta (em vidro); "Agora não" adia por 7 dias. Para mudar depois, clique no nome no canto inferior do menu.
+- O apelido vira o nome do menu, a saudação "Olá" e o nome nos popups de parabéns (`avisos-api`: `perfil_get`, `apelido_salvar`).
+- O sino só aparece quando há avisos; "Marcar tudo como lido" só aparece quando há aviso novo.
