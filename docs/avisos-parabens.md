@@ -30,3 +30,12 @@ Abra o portal com `#aviso=empresa:3` (anos opcionais) ou `#aviso=aniversario` na
 
 ## Rollback
 Reverter o PR e, se quiser, `drop table public.portal_avisos_vistos;` e remover a função `avisos-api`.
+
+## Central de avisos (sino) — etapa 1
+
+- Sino na barra superior de todas as telas do portal; o número vermelho conta os avisos novos. Painel em vidro.
+- Fonte: `avisos-api`, action `central` (nenhuma tabela nova nesta etapa).
+  - Colaborador ("Novidades"): parabéns de hoje (aniversário / tempo de empresa; "novo" = ainda não visto, via `portal_avisos_vistos`) e documentos publicados ainda não abertos (`rh_documentos.visto_em is null`). Botão "Rever" reabre o popup sem gravar.
+  - RH ("Para fazer", só quem tem a área `rh_pessoas`): aniversários e tempo de empresa de hoje, amanhã e em 2 dias. Botão "Gerar arte" abre a Central de Artes.
+- "Marcar tudo como lido" e cliques guardam o lido só no navegador (localStorage, por dia).
+- Fica para as próximas etapas: folgas/férias (ainda sem fonte de dados), lembretes do RH, tela "quem recebe".
