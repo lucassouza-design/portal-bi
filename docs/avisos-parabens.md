@@ -39,3 +39,9 @@ Reverter o PR e, se quiser, `drop table public.portal_avisos_vistos;` e remover 
   - RH ("Para fazer", só quem tem a área `rh_pessoas`): aniversários e tempo de empresa de hoje, amanhã e em 2 dias. Botão "Gerar arte" abre a Central de Artes.
 - "Marcar tudo como lido" e cliques guardam o lido só no navegador (localStorage, por dia).
 - Fica para as próximas etapas: folgas/férias (ainda sem fonte de dados), lembretes do RH, tela "quem recebe".
+
+## Folgas e férias (etapa 2)
+
+- Tabela `portal_ausencias` (migration `20261201_portal_ausencias.sql`): uma linha por período de folga (day off) ou férias, cadastrada pelo RH. Cancelar só marca `cancelada`.
+- Tela **Área do RH > Folgas e férias** (área `rh_pessoas`): tipo, pessoa, início, fim e observação; lista e cancela. Não aceita período sobreposto para a mesma pessoa.
+- `avisos-api`: `ausencia_listar`, `ausencia_criar`, `ausencia_cancelar` (só `rh_pessoas`). A action `central` inclui, para o RH, quem entra de folga/férias hoje, amanhã e em 2 dias ("avisar a equipe").
