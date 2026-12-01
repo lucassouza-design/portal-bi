@@ -62,7 +62,7 @@
     'Erro de conexão. Tente novamente.': ['Connection error. Please try again.', 'Error de conexión. Intente nuevamente.'],
     'Seus números,': ['Your numbers,', 'Sus números,'],
     'num só lugar.': ['in one place.', 'en un solo lugar.'],
-    'Dashboards comerciais, financeiros e de projetos para acompanhamento estratégico do negócio.': ['Sales, financial and project dashboards for strategic business monitoring.', 'Dashboards comerciales, financieros y de proyectos para el seguimiento estratégico del negocio.'],
+    'Tudo o que você usa na MCPack, em um só lugar.': ['Everything you use at MCPack, in one place.', 'Todo lo que usa en MCPack, en un solo lugar.'],
     'Bom dia': ['Good morning', 'Buenos días'],
     'Boa tarde': ['Good afternoon', 'Buenas tardes'],
     'Boa noite': ['Good evening', 'Buenas noches'],
