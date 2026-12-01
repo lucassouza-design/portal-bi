@@ -1,6 +1,6 @@
 {
-  "name": "MCPack Bem-Estar",
-  "short_name": "MCPack Bem-Estar",
+  "name": "Bem-Estar MCPack",
+  "short_name": "Bem-Estar MCPack",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
