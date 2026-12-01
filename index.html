@@ -392,7 +392,7 @@
   .rhx-tpl .mini { aspect-ratio:4/5; max-height:230px; width:100%; border-radius:9px; position:relative; overflow:hidden; background:linear-gradient(170deg,#0e3169 0 46%,#e9eef7 46%); }
   .rhx-tpl .mini::before { content:""; position:absolute; left:50%; top:22%; width:34%; aspect-ratio:1; border-radius:50%; background:#dbe6f7; transform:translateX(-50%); border:3px solid #f1c979; }
   .rhx-tpl .mini::after { content:""; position:absolute; left:18%; right:18%; bottom:16%; height:8px; border-radius:4px; background:#0e3169; opacity:.8; }
-  .rhx-tpl .mini.b { background:linear-gradient(170deg,#003B7A 0 40%,#fff8e8 40%); } .rhx-tpl .mini.c { background:linear-gradient(170deg,#1f6f8b 0 46%,#eaf6f4 46%); }
+  .rhx-tpl .mini.b { background:linear-gradient(170deg,#003B7A 0 40%,#fff8e8 40%); } .rhx-tpl .mini.c { background:linear-gradient(170deg,#fff3d6 0 45%,#003B7A 45%); } .rhx-tpl .mini.d { background:linear-gradient(170deg,#003B7A,#0a2f66); }
   .rhx-tpl b { font-size:13.5px; color:var(--head); } .rhx-tpl small { color:var(--muted); font-size:12px; }
   .rhx-lbl { font-size:10.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin-bottom:4px; }
   .rhx-2col { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; } .rhx-2col > * { min-width:0; }
@@ -882,7 +882,7 @@ const ICONES = {
 };
 function svgIcone(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONES[n] || "") + '</svg>'; }
 // Prévia visual: sem dados pessoais ou operações de reserva. Não é autorização de API.
-function massagemPreviewPermitida() { return !!currentToken && ["lucas.souza","lucas.souza@mcpack.com.br","vania.vasconcellos"].includes(String(currentUser || "").toLowerCase()) && isAdmin(); }
+function massagemPreviewPermitida() { return !!currentToken && ["lucas.souza","lucas.souza@mcpack.com.br","vania.vasconcellos"].includes(String(currentUser || "").toLowerCase()); }
 function entradasDisponiveis() {
   const e = [];
   if (rhAreas.includes("colaborador")) e.push("colab");
@@ -2054,10 +2054,10 @@ async function rhRenderArtes(c) {
   const {pessoas}=await rhCall("pessoas_list");
   if(!rhAreas.includes("rh_editar") || !rhAreas.includes("rh_pessoas")) return;
   const lista=pessoas.filter(p=>p.active);
-  c.innerHTML='<div class="admin-card"><div class="admin-card-h">Central de Artes · RH</div><div class="rh-filtros"><div><label>Tipo de arte</label><select id="arte-tipo"><option value="aniv">Aniversário</option><option value="empresa">Tempo de empresa</option><option value="ferias">Férias</option></select></div><div><label>Colaborador</label><div style="position:relative"><select id="arte-pessoa" hidden style="display:none"></select><button type="button" id="arte-pessoa-trigger" aria-haspopup="listbox" aria-expanded="false" style="box-sizing:border-box;height:40px;width:280px;max-width:100%;padding:0 12px;border:1px solid var(--input-bd);border-radius:10px;background:var(--white);color:var(--text);font:inherit;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer"><span data-caption style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span><span aria-hidden="true" style="flex:none">⌄</span></button><div id="arte-pessoa-popup" hidden style="position:fixed;z-index:9999;box-sizing:border-box;border:1px solid var(--input-bd);border-radius:10px;background:var(--white);padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.18)"><input type="search" placeholder="Buscar colaborador" aria-label="Buscar colaborador" style="width:100%;margin-bottom:6px"><div role="listbox" data-list style="max-height:210px;overflow:auto"></div></div></div></div><div><label>Data de referência</label><input id="arte-data" type="date"></div></div><div id="arte-ferias" class="rh-filtros" hidden><div><label>Início das férias</label><input id="arte-inicio" type="date"></div><div><label>Fim das férias</label><input id="arte-fim" type="date"></div><div style="min-width:210px;max-width:100%"><label>Responsáveis substitutos</label><details id="arte-resp" style="position:relative;width:340px;max-width:100%"><summary class="rh-arte-select-trigger" style="cursor:pointer;box-sizing:border-box;height:40px;padding:0 12px;border:1px solid var(--input-bd);border-radius:10px;background:var(--white);color:var(--text);font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:10px">Selecionar responsáveis</summary><div data-popup style="position:fixed;z-index:9999;box-sizing:border-box;border:1px solid var(--input-bd);border-radius:10px;background:var(--white);padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.18)"><input type="search" placeholder="Buscar colaborador" aria-label="Buscar colaborador" style="width:100%;margin-bottom:6px"><div data-list style="max-height:210px;overflow:auto"></div></div></details></div></div><p id="arte-eventos"></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-save" id="arte-gerar">Gerar prévia</button><button class="btn-save" id="arte-baixar" disabled>Baixar PNG</button></div><p id="arte-msg" role="status"></p><canvas id="arte-canvas" width="1080" height="1350" style="display:none;max-width:100%;width:432px;height:auto;margin:16px auto;border:1px solid #c5d0e2;border-radius:14px;box-shadow:0 10px 30px rgba(0,40,100,.18)"></canvas></div>';
+  c.innerHTML='<div class="admin-card"><div class="admin-card-h">Central de Artes · RH</div><div class="rh-filtros"><div><label>Tipo de arte</label><select id="arte-tipo"><option value="aniv">Aniversário</option><option value="empresa">Tempo de empresa</option><option value="ferias_sol">Férias · Sol</option><option value="ferias_cal">Férias · Calendário</option></select></div><div><label>Colaborador</label><div style="position:relative"><select id="arte-pessoa" hidden style="display:none"></select><button type="button" id="arte-pessoa-trigger" aria-haspopup="listbox" aria-expanded="false" style="box-sizing:border-box;height:40px;width:280px;max-width:100%;padding:0 12px;border:1px solid var(--input-bd);border-radius:10px;background:var(--white);color:var(--text);font:inherit;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer"><span data-caption style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span><span aria-hidden="true" style="flex:none">⌄</span></button><div id="arte-pessoa-popup" hidden style="position:fixed;z-index:9999;box-sizing:border-box;border:1px solid var(--input-bd);border-radius:10px;background:var(--white);padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.18)"><input type="search" placeholder="Buscar colaborador" aria-label="Buscar colaborador" style="width:100%;margin-bottom:6px"><div role="listbox" data-list style="max-height:210px;overflow:auto"></div></div></div></div><div><label>Data de referência</label><input id="arte-data" type="date"></div></div><div id="arte-ferias" class="rh-filtros" hidden><div><label>Início das férias</label><input id="arte-inicio" type="date"></div><div><label>Fim das férias</label><input id="arte-fim" type="date"></div><div style="min-width:210px;max-width:100%"><label>Responsáveis substitutos (opcional)</label><details id="arte-resp" style="position:relative;width:340px;max-width:100%"><summary class="rh-arte-select-trigger" style="cursor:pointer;box-sizing:border-box;height:40px;padding:0 12px;border:1px solid var(--input-bd);border-radius:10px;background:var(--white);color:var(--text);font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:10px">Selecionar responsáveis</summary><div data-popup style="position:fixed;z-index:9999;box-sizing:border-box;border:1px solid var(--input-bd);border-radius:10px;background:var(--white);padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.18)"><input type="search" placeholder="Buscar colaborador" aria-label="Buscar colaborador" style="width:100%;margin-bottom:6px"><div data-list style="max-height:210px;overflow:auto"></div></div></details></div></div><p id="arte-eventos"></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-save" id="arte-gerar">Gerar prévia</button><button class="btn-save" id="arte-baixar" disabled>Baixar PNG</button></div><p id="arte-msg" role="status"></p><canvas id="arte-canvas" width="1080" height="1350" style="display:none;max-width:100%;width:432px;height:auto;margin:16px auto;border:1px solid #c5d0e2;border-radius:14px;box-shadow:0 10px 30px rgba(0,40,100,.18)"></canvas></div>';
   const q=id=>c.querySelector("#arte-"+id), tipo=q("tipo"), sel=q("pessoa"), data=q("data"), cv=q("canvas"), msg=q("msg"), down=q("baixar");
   {
-    const T=[["aniv","Aniversário","Parabéns do dia",""],["empresa","Tempo de empresa","Marcos de 1 a 20 anos"," b"],["ferias","Férias","Aviso de descanso"," c"]];
+    const T=[["aniv","Aniversário","Parabéns do dia",""],["empresa","Tempo de empresa","Marcos de 1 a 20 anos"," b"],["ferias_sol","Férias · Sol","Fundo quente com onda azul"," c"],["ferias_cal","Férias · Calendário","Período marcado no calendário"," d"]];
     c.insertAdjacentHTML("afterbegin",'<div class="admin-card"><div class="rhx-lbl">Passo 1</div><div class="admin-card-h" style="margin-bottom:12px">Escolha o modelo</div><div class="rhx-tpls" id="arte-tpls">'+T.map(t=>'<button type="button" class="rhx-tpl" data-t="'+t[0]+'" aria-pressed="false"><div class="mini'+t[3]+'"></div><b>'+t[1]+'</b><small>'+t[2]+'</small></button>').join("")+'</div></div>');
     const sync=()=>c.querySelectorAll("#arte-tpls .rhx-tpl").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===tipo.value)));
     c.querySelectorAll("#arte-tpls .rhx-tpl").forEach(b=>b.onclick=()=>{tipo.value=b.dataset.t;tipo.dispatchEvent(new Event("change",{bubbles:true}));sync()});
@@ -2068,7 +2068,7 @@ async function rhRenderArtes(c) {
   const local=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const part=k=>local.find(x=>x.type===k).value;data.value=part("year")+"-"+part("month")+"-"+part("day");
   const dia=p=>p.data_nascimento? p.data_nascimento.slice(8,10)+"/"+p.data_nascimento.slice(5,7):String(p.aniversario||"").slice(0,5);
   const anos=(p,d)=>{if(!p.data_admissao||!d||d<p.data_admissao)return 0;return +d.slice(0,4)-+p.data_admissao.slice(0,4)-(d.slice(5)<p.data_admissao.slice(5,10)?1:0)};
-  function refresh(){q("ferias").hidden=tipo.value!=="ferias";q("ferias").style.display=tipo.value==="ferias"?"flex":"none";const d=data.value, dd=d.slice(8,10)+"/"+d.slice(5,7);const matches=lista.filter(p=>tipo.value==="aniv"?dia(p)===dd:tipo.value==="empresa"?p.data_admissao?.slice(5,10)===d.slice(5)&&anos(p,d)>0:false);const ids=new Set(matches.map(p=>p.id));const prev=sel.value;sel.replaceChildren();for(const p of [...matches,...lista.filter(p=>!ids.has(p.id))]){const o=new Option((ids.has(p.id)?"★ ":"")+p.name,String(p.id));sel.add(o)}if(prev&&[...sel.options].some(o=>o.value===prev))sel.value=prev;q("eventos").textContent=tipo.value==="ferias"?"Informe o período e a cobertura.":matches.length+" comemoração(ões) na data selecionada.";down.disabled=true;cv.style.display="none"}
+  function refresh(){const fer=tipo.value.startsWith("ferias");q("ferias").hidden=!fer;q("ferias").style.display=fer?"flex":"none";const d=data.value, dd=d.slice(8,10)+"/"+d.slice(5,7);const matches=lista.filter(p=>tipo.value==="aniv"?dia(p)===dd:tipo.value==="empresa"?p.data_admissao?.slice(5,10)===d.slice(5)&&anos(p,d)>0:false);const ids=new Set(matches.map(p=>p.id));const prev=sel.value;sel.replaceChildren();for(const p of [...matches,...lista.filter(p=>!ids.has(p.id))]){const o=new Option((ids.has(p.id)?"★ ":"")+p.name,String(p.id));sel.add(o)}if(prev&&[...sel.options].some(o=>o.value===prev))sel.value=prev;q("eventos").textContent=tipo.value.startsWith("ferias")?"Informe o período. Os responsáveis são opcionais.":matches.length+" comemoração(ões) na data selecionada.";down.disabled=true;cv.style.display="none"}
   
   const dropdown=q("resp"), trigger=dropdown.querySelector("summary"), popup=dropdown.querySelector("[data-popup]"), scrollList=popup.querySelector("[data-list]");
   const style=document.createElement("style");style.textContent="#arte-resp summary::-webkit-details-marker{display:none} #arte-resp summary::after{content:'';width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin-left:auto;flex:none} #arte-resp[open] summary::after{transform:rotate(225deg)} #arte-resp:not([open]) [data-popup]{display:none}";dropdown.append(style);
@@ -2199,6 +2199,85 @@ async function rhRenderArtes(c) {
     });
     
   }
+  // Templates de férias (Sol e Calendário): desenhados por inteiro; contatos opcionais; período pode virar o mês/ano.
+  const MESES_ES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  const MESES_PT=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+  const isoD=s=>new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10),12);
+  function retornoFerias(fim){const d=isoD(fim);do d.setDate(d.getDate()+1);while(d.getDay()===0||d.getDay()===6);return d}
+  async function desenharFerias(g,p,tpl,ini,fim,subs){
+    const [logo,simb]=await Promise.all([image("logo_mcpack_horizontal_branco.png"),image("simbolo_mcpack_branco.png")]);
+    const W=1080,H=1350,azul="#003B7A",ouro="#F1C979",branco="#fff";
+    const txt=(v,x,y,size,color,weight,max,align="left")=>{v=String(v||"");g.textAlign=align;g.textBaseline="alphabetic";g.fillStyle=color;g.font=weight+" "+size+"px Poppins,sans-serif";while(g.measureText(v).width>max&&size>12){size--;g.font=weight+" "+size+"px Poppins,sans-serif"}g.fillText(v,x,y);return size};
+    const tinta=(im,cor,w)=>{const h=w*im.naturalHeight/im.naturalWidth,c=document.createElement("canvas");c.width=w;c.height=h;const k=c.getContext("2d");k.drawImage(im,0,0,w,h);k.globalCompositeOperation="source-in";k.fillStyle=cor;k.fillRect(0,0,w,h);return c};
+    const padrao=a=>{g.save();g.globalAlpha=a;const tw=300,th=tw*simb.naturalHeight/simb.naturalWidth;for(let r=0,y=-20;y<H;y+=th*1.35,r++)for(let x=(r%2?-tw/2:0);x<W;x+=tw*1.15)g.drawImage(simb,x,y,tw,th);g.restore()};
+    const dt=v=>v.slice(8,10)+" "+meses[Number(v.slice(5,7))-1].slice(0,3);
+    const cruza=ini.slice(0,7)!==fim.slice(0,7);
+    const periodo=!cruza?ini.slice(8,10)+" — "+dt(fim):dt(ini)+" — "+dt(fim)+(ini.slice(0,4)!==fim.slice(0,4)?" "+fim.slice(0,4):"");
+    const ret=retornoFerias(fim),retPT=ret.getDate()+" de "+MESES_PT[ret.getMonth()],retES=ret.getDate()+" de "+MESES_ES[ret.getMonth()],retCurto=String(ret.getDate()).padStart(2,"0")+" "+meses[ret.getMonth()].slice(0,3);
+    const lista=(x,y0,w,altura,cor,corLinha,tam)=>{
+      const cols=subs.length>8?2:1,rows=Math.ceil(subs.length/cols),step=Math.min(54,altura/rows),cw=w/cols;
+      subs.forEach((s,i)=>{const cx=x+Math.floor(i/rows)*cw,y=y0+step*(i%rows+.72),role=s.cargo_oficial||s.job_title||s.department_name||"";
+        txt(s.name+(role?" — "+role:""),cx,y,Math.min(tam,Math.floor(step*.62)),cor,600,cw-24);
+        g.fillStyle=corLinha;g.fillRect(cx,y0+step*(i%rows+1)-8,cw-24,2)});
+    };
+    if(tpl==="sol"){
+      const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,"#fff3d6");bg.addColorStop(.62,"#f7d58a");bg.addColorStop(1,ouro);g.fillStyle=bg;g.fillRect(0,0,W,H);
+      for(const [r,c] of [[330,"#ffd978"],[205,"#ffe7a6"],[125,"#fff7e0"]]){g.fillStyle=c;g.beginPath();g.arc(540,200,r,0,6.283);g.fill()}
+      g.drawImage(tinta(logo,azul,270),64,52);
+      txt("COMUNICADO",540,152,28,azul,600,500,"center");
+      txt("Férias",540,342,190,azul,800,900,"center");
+      txt("Vacaciones",540,440,50,azul,500,800,"center");
+      txt(p.name,540,548,64,azul,700,900,"center");
+      g.font="700 40px Poppins,sans-serif";const pw=Math.min(g.measureText(periodo).width+80,900);g.fillStyle=azul;g.beginPath();g.roundRect(540-pw/2,590,pw,70,35);g.fill();txt(periodo,540,641,40,branco,700,pw-60,"center");
+      g.save();g.globalAlpha=.7;g.fillStyle="#0b5aa8";g.beginPath();g.ellipse(324,H+20,734,660,0,Math.PI,Math.PI*2);g.fill();g.restore();
+      g.fillStyle=azul;g.beginPath();g.ellipse(540,H,810,640,0,Math.PI,Math.PI*2);g.fill();
+      if(subs.length){
+        txt("CONTATOS DURANTE AS FÉRIAS / CONTACTOS",90,822,28,ouro,700,900);
+        lista(90,846,900,372,branco,"#ffffff30",32);
+      }else{
+        txt("Voltamos em",540,886,52,branco,600,860,"center");
+        txt(retCurto,540,1000,130,ouro,800,860,"center");
+        txt("Volvemos el "+retES,540,1070,40,branco,500,860,"center");
+      }
+      txt("Boas férias! / ¡Felices vacaciones!",540,1304,36,branco,600,960,"center");
+    }else{
+      const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,azul);bg.addColorStop(1,"#0a2f66");g.fillStyle=bg;g.fillRect(0,0,W,H);padrao(.07);
+      g.drawImage(logo,64,59,270,270*logo.naturalHeight/logo.naturalWidth);
+      txt("COMUNICADO",64,168,26,ouro,600,400);
+      txt("Férias · Vacaciones",64,292,100,branco,800,950);
+      txt(p.name,64,372,58,branco,700,950);
+      // calendário
+      const a=isoD(ini),b=isoD(fim);let ini0,fim0;
+      if(!cruza){ini0=new Date(a.getFullYear(),a.getMonth(),1,12);fim0=new Date(a.getFullYear(),a.getMonth()+1,0,12)}else{ini0=new Date(a);fim0=new Date(b)}
+      const seg=d=>(d.getDay()+6)%7;const c0=new Date(ini0);c0.setDate(c0.getDate()-seg(c0));const c1=new Date(fim0);c1.setDate(c1.getDate()+6-seg(c1));
+      const dias=[];for(const d=new Date(c0);d<=c1;d.setDate(d.getDate()+1))dias.push(new Date(d));
+      const rows=Math.ceil(dias.length/7),X=64,Y=430,CW=952,rh=56,gap=8,cabH=60,cardH=26+cabH+30+rows*(rh+gap)+18;
+      g.fillStyle="rgba(255,255,255,.09)";g.beginPath();g.roundRect(X,Y,CW,cardH,30);g.fill();g.strokeStyle="rgba(255,255,255,.2)";g.lineWidth=2;g.stroke();
+      const mA=MESES_PT[a.getMonth()],mB=MESES_PT[b.getMonth()],cap=s=>s[0].toUpperCase()+s.slice(1);
+      const cab=!cruza?cap(mA)+" "+a.getFullYear():cap(mA).slice(0,3)+" "+a.getFullYear()+" → "+cap(mB).slice(0,3)+" "+b.getFullYear();
+      txt(cab,X+26,Y+26+34,32,branco,700,520);
+      txt(!cruza?+ini.slice(8,10)+" a "+ +fim.slice(8,10):(+ini.slice(8,10))+" "+mA.slice(0,3)+" a "+(+fim.slice(8,10))+" "+mB.slice(0,3),X+CW-26,Y+26+34,28,ouro,600,380,"right");
+      const cw=(CW-52-6*gap)/7,gy=Y+26+cabH;
+      ["S","T","Q","Q","S","S","D"].forEach((l,i)=>txt(l,X+26+i*(cw+gap)+cw/2,gy+18,22,"rgba(255,255,255,.55)",600,40,"center"));
+      dias.forEach((d,i)=>{
+        const cx=X+26+(i%7)*(cw+gap),cy=gy+30+Math.floor(i/7)*(rh+gap),iso=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+        const on=iso>=ini&&iso<=fim,ultimo=iso===fim,foraMes=!cruza&&d.getMonth()!==a.getMonth(),outroMes=cruza&&d.getMonth()!==a.getMonth();
+        if(foraMes)return;
+        if(on){g.fillStyle=ultimo?ouro:"#fff";g.beginPath();g.roundRect(cx,cy,cw,rh,14);g.fill()}else if(outroMes){g.fillStyle="rgba(255,255,255,.07)";g.beginPath();g.roundRect(cx,cy,cw,rh,14);g.fill()}
+        txt(d.getDate(),cx+cw/2,cy+rh/2+10,28,on?azul:"rgba(255,255,255,.85)",on?700:500,cw-8,"center");
+        if(d.getDate()===1&&cruza)txt(meses[d.getMonth()].slice(0,3),cx+cw/2,cy+17,14,on?azul:ouro,700,cw-8,"center");
+      });
+      const yi=Y+cardH+54;
+      if(subs.length){
+        txt("Contatos durante as férias / Contactos durante las vacaciones",64,yi,28,ouro,700,950);
+        lista(64,yi+16,952,Math.max(60,1285-yi-40),branco,"#ffffff30",28);
+      }else{
+        const lin=(pre,val,y)=>{g.font="500 40px Poppins,sans-serif";const w1=g.measureText(pre).width;g.font="800 40px Poppins,sans-serif";const w2=g.measureText(val).width,x0=540-(w1+w2)/2;g.textAlign="left";g.fillStyle=branco;g.font="500 40px Poppins,sans-serif";g.fillText(pre,x0,y);g.fillStyle=ouro;g.font="800 40px Poppins,sans-serif";g.fillText(val,x0+w1,y)};
+        lin("De volta em ",retPT,yi+30);lin("Vuelve el ",retES,yi+86);
+      }
+      txt("Boas férias! / ¡Felices vacaciones!",540,1312,30,branco,600,960,"center");
+    }
+  }
   const meses=["JANEIRO","FEVEREIRO","MARÇO","ABRIL","MAIO","JUNHO","JULHO","AGOSTO","SETEMBRO","OUTUBRO","NOVEMBRO","DEZEMBRO"];
   let gerando=false;
   q("gerar").onclick=async()=>{
@@ -2212,8 +2291,9 @@ async function rhRenderArtes(c) {
       if(t==="empresa"&&!n)throw Error("O colaborador ainda não completou um ano.");
       if(t==="aniv"&&!dia(p))throw Error("O colaborador não possui aniversário cadastrado.");
       const ini=q("inicio").value,fim=q("fim").value,subs=lista.filter(p=>escolhas.get("resp").has(String(p.id))&&String(p.id)!==sel.value);
-      if(t==="ferias"&&(!ini||!fim||fim<ini||!subs.length))throw Error("Informe o período válido e pelo menos um contato.");
+      if(t.startsWith("ferias")&&(!ini||!fim||fim<ini))throw Error("Informe o período válido.");
       await Promise.all([400,500,600,700,800].map(w=>document.fonts.load(w+" 32px Poppins")));
+      if(t.startsWith("ferias")){await desenharFerias(cv.getContext("2d",{willReadFrequently:true}),p,t==="ferias_sol"?"sol":"cal",ini,fim,subs);if(!rhAreas.includes("rh_editar")||!rhAreas.includes("rh_pessoas")||!cv.isConnected)throw Error("Sessão ou tela alterada.");cv.style.display="block";down.disabled=false;msg.textContent="Prévia pronta. Revise antes de publicar.";return}
       if(t==="empresa"){await desenharEmpresa(cv.getContext("2d",{willReadFrequently:true}),p,n);if(!rhAreas.includes("rh_editar")||!rhAreas.includes("rh_pessoas")||!cv.isConnected)throw Error("Sessão ou tela alterada.");cv.style.display="block";down.disabled=false;msg.textContent="Prévia pronta · template oficial. Revise antes de publicar.";return}
       const src=await base(t),g=cv.getContext("2d",{willReadFrequently:true});g.putImageData(src,0,0);
       const output=g.getImageData(0,0,1080,1350),o=output.data,orig=src.data;
