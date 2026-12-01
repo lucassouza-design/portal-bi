@@ -1,6 +1,6 @@
 // Edge Function: avisos-api (popups de parabéns do portal)
 // Autenticação: JWT da portal-auth (mesmo JWT_SECRET). Dados só via service_role.
-// Ações: aviso_hoje (popup de quem entrou), aviso_visto (marca como visto no dia) central (sino: colaborador e RH) e ausencias (RH cadastra folga/férias: ausencia_listar, ausencia_criar, ausencia_cancelar).
+// Ações: aviso_hoje (popup de quem entrou), aviso_visto (marca como visto no dia), central (sino), perfil_get/apelido_salvar (como quer ser chamado) e ausencia_listar/criar/cancelar (RH cadastra folga/férias).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = "https://igsoruvlyvydocdfatde.supabase.co";
@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
     const token = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
     const pl = token ? await verifyJWT(token) : null;
     if (!pl) return err("Não autenticado", H, 401);
-    const { data: u } = await supabase.from("usuarios_portal").select("id, username, nome, ativo, odoo_employee_id").eq("id", pl.uid).maybeSingle();
+    const { data: u } = await supabase.from("usuarios_portal").select("id, username, nome, apelido, ativo, odoo_employee_id").eq("id", pl.uid).maybeSingle();
     if (!u || !u.ativo) return err("Não autenticado", H, 401);
     const b = await req.json();
     const hoje = hojeSP();
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
       const { data: vistos } = await supabase.from("portal_avisos_vistos").select("tipo").eq("usuario_id", u.id).eq("referencia", hoje);
       const jaVistos = new Set((vistos ?? []).map((x: any) => x.tipo));
       const mes = Number(hoje.slice(5, 7)), dia = Number(hoje.slice(8, 10));
-      const nome = primeiroNome(u.nome || e.name);
+      const nome = u.apelido || primeiroNome(u.nome || e.name);
       const avisos: object[] = [];
       if (p?.aniversario_dia === dia && p?.aniversario_mes === mes && !jaVistos.has("aniversario")) {
         avisos.push({ tipo: "aniversario", nome, dia, mes_nome: MESES[mes - 1], setor: e.department_name ?? null });
@@ -135,7 +135,20 @@ Deno.serve(async (req) => {
         }
         (rh as any[]).sort((x, y) => x.quando - y.quando);
       }
-      return ok({ hoje, colab, rh, nome: primeiroNome(u.nome) }, H);
+      return ok({ hoje, colab, rh, nome: u.apelido || primeiroNome(u.nome) }, H);
+    }
+
+    // Perfil: como a pessoa quer ser chamada.
+    if (b.action === "perfil_get") {
+      return ok({ nome: u.nome, apelido: u.apelido ?? null, sugestao: primeiroNome(u.nome) }, H);
+    }
+    if (b.action === "apelido_salvar") {
+      const ap = String(b.apelido ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
+      if (ap.length < 2) return err("Digite pelo menos 2 letras", H);
+      if (/[<>]/.test(ap)) return err("Use só letras e números", H);
+      const { error } = await supabase.from("usuarios_portal").update({ apelido: ap }).eq("id", u.id);
+      if (error) return err(error.message, H, 500);
+      return ok({ apelido: ap }, H);
     }
 
     // Folgas e férias: cadastro pelo RH (área rh_pessoas).
