@@ -416,6 +416,21 @@
   .av-btn { border:0; border-radius:12px; padding:12px 22px; min-height:44px; font:700 14px inherit; font-family:inherit; color:#fff; background:linear-gradient(135deg,var(--navy2),var(--navy)); cursor:pointer; box-shadow:0 8px 20px rgba(20,67,135,.35); }
   .av-foot span { font-size:12px; color:var(--muted); }
   .av-btn:focus-visible, .av-x:focus-visible { outline:2px solid var(--navy); outline-offset:2px; }
+  .av-h2 { position:relative; text-align:center; padding:36px 26px 6px; }
+  .av-foto { position:relative; width:104px; height:104px; margin:0 auto 14px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:40px; font-weight:700; color:#fff; background:linear-gradient(135deg,var(--navy2),var(--navy)); border:4px solid #f1c979; box-shadow:0 14px 34px rgba(14,49,105,.4); animation:avPop .8s .3s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes avPop { from { transform:scale(0) rotate(-20deg) } }
+  .av-coroa { position:absolute; top:-30px; left:50%; transform:translateX(-50%) rotate(-8deg); width:46px; height:40px; }
+  .av-lbl2 { font-size:11px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:var(--navy); }
+  .av-tt { font-size:36px; line-height:1.1; margin:6px 0 6px; font-weight:700; text-wrap:balance; }
+  .av-tt .l { display:inline-block; animation:avLetra .7s cubic-bezier(.3,1.6,.5,1) both; }
+  .av-tt .nome .l { background:linear-gradient(180deg,#f1c979,#e0a100); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  @keyframes avLetra { from { opacity:0; transform:translateY(-70px) rotate(-14deg) } }
+  .av-dt { font-size:13.5px; color:var(--muted); }
+  .av-body2 { padding:10px 30px 26px; text-align:center; }
+  .av-body2 .av-msg { margin:14px 0 16px; }
+  .av-body2 .av-foot { justify-content:center; flex-direction:column; gap:8px; }
+  .av-x2 { background:rgba(14,49,105,.35); }
+  @media (prefers-reduced-motion:reduce) { .av-foto, .av-tt .l { animation:none; } }
   @media (max-width:700px) { .av-head { flex-direction:column; text-align:center; padding:22px 18px; } .av-body { padding:18px; } .av-no small { display:none; } .av-ht h2 { font-size:21px; } }
   @media (prefers-reduced-motion:reduce) { #mc-aviso, .av-modal, .av-no.hoje .av-ic { animation:none; } .av-anel .p { animation:none; stroke-dashoffset:0; } .av-bar i { transition:none; } }
 </style>
@@ -2209,11 +2224,22 @@ function avMostrar(a) {
   const chips = emp ? '<span class="av-chip">Desde ' + avEsc(a.admissao) + '</span>' + (a.setor ? '<span class="av-chip">Equipe ' + avEsc(a.setor) + '</span>' : "") : '<span class="av-chip">' + avEsc(hoje) + '</span>' + (a.setor ? '<span class="av-chip">Equipe ' + avEsc(a.setor) + '</span>' : "");
   const el = document.createElement("div");
   el.id = "mc-aviso";
-  el.innerHTML = '<canvas aria-hidden="true"></canvas><div class="av-modal" role="dialog" aria-modal="true" aria-labelledby="av-tit"><button class="av-x" type="button" aria-label="Fechar">✕</button>'
-    + '<div class="av-head"><div class="av-anel"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="t" cx="50" cy="50" r="46"/><circle class="p" cx="50" cy="50" r="46"/></svg><div class="n"><b' + (emp ? "" : ' style="font-size:44px"') + '>' + (emp ? n : "🎂") + '</b><span>' + (emp ? (n === 1 ? "ano" : "anos") : "") + '</span></div></div>'
-    + '<div class="av-ht"><div class="av-lbl">' + (emp ? "Reconhecimento · Tempo de empresa" : "Feliz aniversário") + '</div><h2 id="av-tit">' + (emp ? "Gente que faz a diferença. 💪" : "Parabéns, " + avEsc(a.nome) + "!") + '</h2><p>' + (emp ? "Hoje você completa " + n + (n === 1 ? " ano" : " anos") + " de MCPack." : "Hoje o dia é todo seu.") + '</p></div></div>'
-    + '<div class="av-body"><p class="av-msg">' + (emp ? avEsc(AV_TEXTOS[nivel]) : "Parabéns, " + avEsc(a.nome) + "! 🎈 A equipe MCPack comemora com você: obrigado por fazer parte da nossa história. Que este novo ciclo traga muita saúde, conquistas e bastante bolo. 🎂") + '</p>'
-    + trilha + '<div class="av-chips">' + chips + '</div><div class="av-foot"><button class="av-btn" type="button">Obrigado, equipe!</button><span>Com carinho, equipe MCPack</span></div></div></div>';
+  const msgAniv = "Hoje o dia é todo seu, " + avEsc(a.nome) + "! 🎈 A equipe MCPack comemora com você: obrigado por fazer parte da nossa história. Que este novo ciclo traga muita saúde, conquistas e, claro, bastante bolo. 🎂";
+  if (emp) {
+    el.innerHTML = '<canvas aria-hidden="true"></canvas><div class="av-modal" role="dialog" aria-modal="true" aria-labelledby="av-tit"><button class="av-x" type="button" aria-label="Fechar">✕</button>'
+      + '<div class="av-head"><div class="av-anel"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="t" cx="50" cy="50" r="46"/><circle class="p" cx="50" cy="50" r="46"/></svg><div class="n"><b>' + n + '</b><span>' + (n === 1 ? "ano" : "anos") + '</span></div></div>'
+      + '<div class="av-ht"><div class="av-lbl">Reconhecimento · Tempo de empresa</div><h2 id="av-tit">Gente que faz a diferença. 💪</h2><p>Hoje você completa ' + n + (n === 1 ? " ano" : " anos") + ' de MCPack.</p></div></div>'
+      + '<div class="av-body"><p class="av-msg">' + avEsc(AV_TEXTOS[nivel]) + '</p>'
+      + trilha + '<div class="av-chips">' + chips + '</div><div class="av-foot"><button class="av-btn" type="button">Obrigado, equipe!</button><span>Com carinho, equipe MCPack</span></div></div></div>';
+  } else {
+    el.innerHTML = '<canvas aria-hidden="true"></canvas><div class="av-modal" role="dialog" aria-modal="true" aria-labelledby="av-tit"><button class="av-x av-x2" type="button" aria-label="Fechar">✕</button>'
+      + '<div class="av-h2"><div class="av-foto"><svg class="av-coroa" viewBox="0 0 46 40" aria-hidden="true"><path d="M3 34 7 12l11 12L23 6l5 18 11-12 4 22z" fill="#ffd166" stroke="#e0a100" stroke-width="2" stroke-linejoin="round"/></svg>' + avEsc((a.nome || "?").charAt(0).toUpperCase()) + '</div>'
+      + '<div class="av-lbl2">Feliz aniversário</div><h2 class="av-tt" id="av-tit" aria-label="Parabéns, ' + avEsc(a.nome) + '!"></h2><div class="av-dt">Hoje, ' + avEsc(hoje) + (a.setor ? " · Equipe " + avEsc(a.setor) : "") + '</div></div>'
+      + '<div class="av-body2"><p class="av-msg">' + msgAniv + '</p><div class="av-foot"><button class="av-btn" type="button">Obrigado, equipe!</button><span>Com carinho, equipe MCPack</span></div></div></div>';
+    const tt = el.querySelector(".av-tt");
+    const add = (txt, cls, off) => { const w = document.createElement("span"); if (cls) w.className = cls; w.setAttribute("aria-hidden", "true"); [...txt].forEach((ch, i) => { const sp = document.createElement("span"); sp.className = "l"; sp.textContent = ch === " " ? "\u00a0" : ch; sp.style.animationDelay = (.9 + (off + i) * .06) + "s"; w.appendChild(sp); }); tt.appendChild(w); };
+    add("Parabéns, ", "", 0); add(a.nome + "!", "nome", 10);
+  }
   document.body.appendChild(el);
   const fechar = () => avFechar(a, el);
   el.querySelector(".av-x").onclick = fechar; el.querySelector(".av-btn").onclick = fechar;
@@ -2264,8 +2290,10 @@ function avBaloes(cv) {
     else { const R = b.w * .55, r = R * .45; for (let i = 0; i < 10; i++) { const an = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r : R; ctx.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); } ctx.closePath(); }
     ctx.fill(); ctx.fillStyle = "rgba(255,255,255,.4)"; ctx.beginPath(); ctx.ellipse(x - b.w * .18, y - b.h * .18, b.w * .09, b.h * .16, -.5, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; };
   const confete = (x, y) => { for (let i = 0; i < 46; i++) { const a = -Math.PI / 2 + rnd(-1.1, 1.1), v = rnd(160, 420); conf.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: rnd(3, 6), c: pick(COR), vida: 0, max: rnd(1.6, 2.8), rot: rnd(0, 6) }); } };
+  const canhao = (x, y, dir) => { for (let i = 0; i < 60; i++) { const an = -Math.PI / 2 + dir * rnd(.1, .9), v = rnd(380, 820); conf.push({ x, y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, r: rnd(3, 7), c: pick(COR), vida: 0, max: rnd(1.8, 3.2), rot: rnd(0, 6) }); } };
   for (let i = 0; i < 9; i++) bal.push(novo(rnd(-40, H * .6)));
-  setTimeout(() => { if (rodando) { confete(W * .25, H); confete(W * .75, H); } }, 600);
+  setTimeout(() => { if (rodando) { canhao(0, H, 1); canhao(W, H, -1); } }, 500);
+  setTimeout(() => { if (rodando) { canhao(0, H, 1); canhao(W, H, -1); } }, 1600);
   function quadro(t) {
     if (!rodando) return;
     const dt = Math.min((t - last) / 1000, .05); last = t; const el = (t - t0) / 1000;
@@ -2277,8 +2305,10 @@ function avBaloes(cv) {
     if (el > 22 && !bal.length && !conf.length) { rodando = false; return; }
     requestAnimationFrame(quadro);
   }
+  const clique = e => { for (let i = bal.length - 1; i >= 0; i--) { const b = bal[i], bx = b._x ?? b.x; if (Math.abs(bx - e.clientX) < b.w && Math.abs(b.y - e.clientY) < b.h) { confete(bx, b.y); bal.splice(i, 1); break; } } };
+  addEventListener("pointerdown", clique);
   requestAnimationFrame(quadro);
-  return { parar() { rodando = false; removeEventListener("resize", medir); } };
+  return { parar() { rodando = false; removeEventListener("resize", medir); removeEventListener("pointerdown", clique); } };
 }
 
 // ── Init ──
