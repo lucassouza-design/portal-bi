@@ -1,6 +1,6 @@
 // Edge Function: avisos-api (popups de parabéns do portal)
 // Autenticação: JWT da portal-auth (mesmo JWT_SECRET). Dados só via service_role.
-// Ações: aviso_hoje (o que mostrar agora para quem entrou) e aviso_visto (marca como visto no dia).
+// Ações: aviso_hoje (popup de quem entrou), aviso_visto (marca como visto no dia) e central (sino: colaborador e RH).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = "https://igsoruvlyvydocdfatde.supabase.co";
@@ -37,6 +37,7 @@ const err = (m: string, h: Record<string, string>, s = 400) => new Response(JSON
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 // Dia de hoje no fuso de São Paulo (AAAA-MM-DD).
 const hojeSP = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(new Date());
+const somaDias = (iso: string, n: number) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 function primeiroNome(n: string | null | undefined) {
   const p = String(n ?? "").trim().split(/\s+/)[0] ?? "";
   return p === p.toUpperCase() ? p.charAt(0) + p.slice(1).toLowerCase() : p;
@@ -76,6 +77,52 @@ Deno.serve(async (req) => {
         }
       }
       return ok({ avisos, hoje }, H);
+    }
+
+    // Central de avisos (sino): colaborador = o que é dele; RH = aniversários e tempo de empresa dos próximos 2 dias.
+    if (b.action === "central") {
+      const { data: ar } = await supabase.from("usuario_areas").select("area_key").eq("usuario_id", u.id);
+      const areas = new Set((ar ?? []).map((x: any) => x.area_key));
+      const ehRH = areas.has("rh_pessoas");
+      const colab: object[] = [];
+      if (u.odoo_employee_id) {
+        const { data: e } = await supabase.from("odoo_hr_employee").select("name, data_admissao, department_name, active").eq("id", u.odoo_employee_id).maybeSingle();
+        const { data: p } = await supabase.from("pessoas_dados_pessoais").select("aniversario_dia, aniversario_mes").eq("odoo_employee_id", u.odoo_employee_id).maybeSingle();
+        const { data: vistos } = await supabase.from("portal_avisos_vistos").select("tipo").eq("usuario_id", u.id).eq("referencia", hoje);
+        const jaVistos = new Set((vistos ?? []).map((x: any) => x.tipo));
+        const mes = Number(hoje.slice(5, 7)), dia = Number(hoje.slice(8, 10));
+        if (e?.active) {
+          if (p?.aniversario_dia === dia && p?.aniversario_mes === mes) colab.push({ tipo: "aniversario", quando: 0, novo: !jaVistos.has("aniversario") });
+          if (e.data_admissao) {
+            const ad = String(e.data_admissao), anos = Number(hoje.slice(0, 4)) - Number(ad.slice(0, 4));
+            if (Number(ad.slice(5, 7)) === mes && Number(ad.slice(8, 10)) === dia && anos >= 1) colab.push({ tipo: "tempo_empresa", quando: 0, anos, novo: !jaVistos.has("tempo_empresa") });
+          }
+        }
+        if (areas.has("colaborador")) {
+          const { data: ds } = await supabase.from("rh_documentos").select("id, competencia, publicado_em, visto_em, rh_tipos_documento!inner(label, visivel_colaborador)")
+            .eq("odoo_employee_id", u.odoo_employee_id).eq("status", "publicado").eq("rh_tipos_documento.visivel_colaborador", true).is("visto_em", null).order("publicado_em", { ascending: false }).limit(10);
+          (ds ?? []).forEach((d: any) => colab.push({ tipo: "documento", id: d.id, titulo: d.rh_tipos_documento?.label ?? "Documento", competencia: d.competencia, novo: true }));
+        }
+      }
+      let rh: object[] | null = null;
+      if (ehRH) {
+        rh = [];
+        const { data: emps } = await supabase.from("odoo_hr_employee").select("id, name, data_admissao, department_name, active").eq("active", true);
+        const { data: pds } = await supabase.from("pessoas_dados_pessoais").select("odoo_employee_id, aniversario_dia, aniversario_mes");
+        const pm = new Map((pds ?? []).map((x: any) => [x.odoo_employee_id, x]));
+        for (let d = 0; d <= 2; d++) {
+          const dt = somaDias(hoje, d), mes = Number(dt.slice(5, 7)), dia = Number(dt.slice(8, 10));
+          for (const e of emps ?? []) {
+            const p: any = pm.get(e.id);
+            if (p?.aniversario_dia === dia && p?.aniversario_mes === mes) rh.push({ tipo: "aniversario", quando: d, data: dt, emp_id: e.id, nome: e.name, setor: e.department_name ?? null });
+            if (e.data_admissao) {
+              const ad = String(e.data_admissao), anos = Number(dt.slice(0, 4)) - Number(ad.slice(0, 4));
+              if (Number(ad.slice(5, 7)) === mes && Number(ad.slice(8, 10)) === dia && anos >= 1) rh.push({ tipo: "tempo_empresa", quando: d, data: dt, emp_id: e.id, nome: e.name, setor: e.department_name ?? null, anos });
+            }
+          }
+        }
+      }
+      return ok({ hoje, colab, rh, nome: primeiroNome(u.nome) }, H);
     }
 
     if (b.action === "aviso_visto") {

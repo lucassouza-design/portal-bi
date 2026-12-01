@@ -364,6 +364,34 @@
   .well-primary{background:var(--navy);color:#fff;border-color:transparent}.well-wrap button:disabled{opacity:.65;cursor:not-allowed}
   @media(max-width:820px){.well-grid{grid-template-columns:1fr}.well-hero,.well-card{padding:18px}.well-icon{width:56px;height:56px}.well-icon svg{width:32px;height:32px}.well-hero h1{font-size:19px}}
   /* ── Popup de parabéns (aniversário e tempo de empresa), estilo liquid glass ── */
+
+  /* Central de avisos (sino) — vidro */
+  .sino { position:relative; margin-left:auto; width:40px; height:40px; border-radius:50%; border:1px solid var(--border); background:var(--white); color:var(--text); cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .sino svg { width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .sino:focus-visible, .sn-go:focus-visible, .sn-x:focus-visible { outline:2px solid var(--navy); outline-offset:2px; }
+  .sino .sn-n { position:absolute; top:-3px; right:-3px; min-width:18px; height:18px; border-radius:9px; background:#d6361f; color:#fff; font-size:10.5px; font-weight:700; display:flex; align-items:center; justify-content:center; padding:0 4px; }
+  .sino .sn-n[hidden], .sino[hidden] { display:none; }
+  #sn-painel { position:fixed; z-index:9000; top:70px; right:20px; width:380px; max-width:calc(100vw - 24px); max-height:min(540px, calc(100vh - 90px)); overflow:auto; border-radius:20px; color:var(--text); background:linear-gradient(135deg,rgba(255,255,255,.88),rgba(255,255,255,.66)); backdrop-filter:blur(24px) saturate(170%); -webkit-backdrop-filter:blur(24px) saturate(170%); border:1px solid rgba(255,255,255,.7); box-shadow:0 30px 80px rgba(14,49,105,.35), inset 0 1px 0 rgba(255,255,255,.5); animation:snDesce .35s cubic-bezier(.2,1.2,.4,1) both; transform-origin:top right; }
+  [data-theme="dark"] #sn-painel { background:linear-gradient(135deg,rgba(20,38,72,.86),rgba(14,28,56,.68)); border-color:rgba(120,160,230,.28); box-shadow:0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.1); }
+  #sn-painel[hidden] { display:none; }
+  @keyframes snDesce { from { opacity:0; transform:translateY(-10px) scale(.96); } }
+  .sn-ph { display:flex; justify-content:space-between; align-items:center; padding:16px 18px 10px; }
+  .sn-ph b { font-size:15px; }
+  .sn-x { border:0; background:none; color:var(--navy); font-size:12px; font-weight:600; font-family:inherit; cursor:pointer; padding:6px; }
+  .sn-sec { font-size:10.5px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); padding:6px 18px; }
+  .sn-it { display:flex; gap:12px; padding:11px 18px; align-items:flex-start; border-top:1px solid rgba(120,140,180,.22); }
+  .sn-it.novo { background:rgba(20,67,135,.07); }
+  .sn-ico { flex:none; width:38px; height:38px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:18px; background:rgba(20,67,135,.13); }
+  .sn-tx { min-width:0; flex:1; font-size:13px; line-height:1.4; }
+  .sn-tx b { display:block; font-size:13.5px; }
+  .sn-tx small { color:var(--muted); }
+  .sn-it.novo .sn-tx b::after { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:#d6361f; margin-left:6px; }
+  .sn-go { flex:none; min-width:96px; text-align:center; border:1px solid var(--border); background:var(--white); color:var(--navy); border-radius:10px; padding:6px 10px; font-size:12px; font-weight:700; font-family:inherit; cursor:pointer; white-space:nowrap; min-height:34px; }
+  .sn-tag { display:inline-block; font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:99px; margin-right:6px; }
+  .sn-t0 { background:#fde3df; color:#a8281a; } .sn-t1 { background:#fdf0dc; color:#9a5b00; } .sn-t2 { background:#dfe9fb; color:#1a4a9e; }
+  [data-theme="dark"] .sn-t0 { background:#4a1d19; color:#ffb4a8; } [data-theme="dark"] .sn-t1 { background:#4a3410; color:#ffd48a; } [data-theme="dark"] .sn-t2 { background:#1b2f52; color:#b9d2ff; }
+  .sn-vazio { padding:26px 18px 30px; text-align:center; color:var(--muted); font-size:13px; }
+  @media (prefers-reduced-motion:reduce) { #sn-painel { animation:none; } }
   #mc-aviso { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(14,35,75,.42); backdrop-filter:blur(9px) saturate(120%); -webkit-backdrop-filter:blur(9px) saturate(120%); animation:avFade .4s ease both; }
   [data-theme="dark"] #mc-aviso { background:rgba(2,8,20,.6); }
   @keyframes avFade { from { opacity:0 } }
@@ -524,7 +552,9 @@
     <div class="lat-bar">
       <button type="button" class="lat-burger" aria-label="Abrir menu" onclick="alternarMenu()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       <h2 id="lat-title"></h2><span id="lat-sub"></span>
+      <button type="button" class="sino" id="sn-btn" aria-label="Avisos" aria-expanded="false" aria-controls="sn-painel" hidden onclick="snAlternar()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 004 0"/></svg><span class="sn-n" id="sn-n" hidden>0</span></button>
     </div>
+    <div id="sn-painel" role="region" aria-label="Central de avisos" hidden></div>
     <section class="view" id="view-home">
       <div class="hubwrap">
         <div style="text-align:center">
@@ -701,6 +731,7 @@ function iniciarPortal(paginaInicial) {
     document.getElementById("app-screen").style.display = "flex";
     decidirEntrada(target);
     setTimeout(avisosDoDia, 900);
+    snCarregar();
   });
 }
 function isAdmin() {
@@ -743,7 +774,7 @@ function doLogout() {
   document.getElementById("report-iframe").src = "";
   document.getElementById("app-screen").style.display = "none";
   document.getElementById("app-screen").classList.remove("open");
-  rhAreas = []; rhNome = null; hubTarget = null;
+  rhAreas = []; rhNome = null; hubTarget = null; snDados = null; snFechar(); document.getElementById('sn-btn').hidden = true;
   document.getElementById("login-screen").style.display = "flex";
   const savedUser = localStorage.getItem("mcpack_remember_user");
   document.getElementById("input-user").value = savedUser || "";
@@ -2189,6 +2220,83 @@ const AV_MARCOS = [[0,"Entrada","Chegou","M3 7h18v12H3zM9 7V5h6v2"],[1,"1 ano","
 const AV_TEXTOS = {1:"Que bom ter você no time. Vamos pelos próximos!",5:"Cinco anos de dedicação: você é parte do DNA MCPack.",10:"Uma década de entrega e orgulho de ter você aqui.",15:"Você ajudou a construir a MCPack que somos hoje.",20:"Vinte anos de orgulho. Obrigado por tudo que construiu."};
 let avFila = [], avAnim = null;
 function avEsc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
+
+// ── Central de avisos (sino) ──
+// Colaborador: o que é dele (parabéns de hoje, documentos novos). RH: aniversários e tempo de empresa dos próximos 2 dias. Dados: avisos-api (action central).
+let snDados = null;
+function snDispensados() { try { return JSON.parse(localStorage.getItem("mcpack_sn_lidos_" + (snDados?.hoje || "")) || "[]"); } catch (e) { return []; } }
+function snChave(x) { return [x.tipo, x.emp_id || "", x.quando, x.id || ""].join(":"); }
+async function snCarregar() {
+  if (!currentToken) return;
+  try {
+    const r = await fetch(AVISOS_URL, { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + currentToken }, body: JSON.stringify({ action: "central" }) });
+    const j = await r.json();
+    if (j.ok) { snDados = j; snAtualizar(); }
+  } catch (e) {}
+}
+function snItens() {
+  if (!snDados) return { colab: [], rh: [] };
+  const dis = new Set(snDispensados());
+  return { colab: (snDados.colab || []).map(x => ({ ...x, _novo: x.novo && !dis.has(snChave(x)) })), rh: (snDados.rh || []).map(x => ({ ...x, _novo: !dis.has(snChave(x)) })) };
+}
+function snAtualizar() {
+  const { colab, rh } = snItens();
+  const n = colab.filter(x => x._novo).length + rh.filter(x => x._novo).length;
+  const b = document.getElementById("sn-btn"), c = document.getElementById("sn-n");
+  b.hidden = false;
+  c.hidden = n === 0; c.textContent = n > 9 ? "9+" : n;
+  b.setAttribute("aria-label", n ? "Avisos: " + n + " novos" : "Avisos");
+  if (!document.getElementById("sn-painel").hidden) snDesenhar();
+}
+const SN_TAG = ["Hoje", "Amanhã", "Em 2 dias"];
+function snDesenhar() {
+  const { colab, rh } = snItens();
+  const it = (x, rhv) => {
+    const ico = x.tipo === "aniversario" ? "🎂" : x.tipo === "tempo_empresa" ? "🏆" : "📄";
+    let t, s, bt;
+    if (rhv) {
+      t = x.tipo === "aniversario" ? "Aniversário de " + x.nome : x.nome + " faz " + x.anos + (x.anos === 1 ? " ano" : " anos") + " de empresa";
+      s = (x.setor ? x.setor + " · " : "") + "publicar a arte"; bt = "Gerar arte";
+    } else if (x.tipo === "aniversario") { t = "Feliz aniversário, " + (snDados.nome || "") + "!"; s = "Hoje · a equipe MCPack comemora com você"; bt = "Rever"; }
+    else if (x.tipo === "tempo_empresa") { t = "Você completa " + x.anos + (x.anos === 1 ? " ano" : " anos") + " de MCPack!"; s = "Hoje · obrigado por fazer parte da equipe"; bt = "Rever"; }
+    else { t = x.titulo + (x.competencia ? " · " + x.competencia : ""); s = "Novo documento disponível"; bt = "Abrir"; }
+    const tag = rhv ? '<span class="sn-tag sn-t' + x.quando + '">' + SN_TAG[x.quando] + '</span>' : "";
+    return '<div class="sn-it' + (x._novo ? " novo" : "") + '"><div class="sn-ico" aria-hidden="true">' + ico + '</div><div class="sn-tx"><b>' + tag + avEsc(t) + '</b><small>' + avEsc(s) + '</small></div><button type="button" class="sn-go" data-k="' + avEsc(snChave(x)) + '" data-r="' + (rhv ? 1 : 0) + '">' + bt + '</button></div>';
+  };
+  let h = '<div class="sn-ph"><b>Avisos</b><button type="button" class="sn-x" onclick="snLerTudo()">Marcar tudo como lido</button></div>';
+  if (rh.length) h += '<div class="sn-sec">Para fazer (RH)</div>' + rh.map(x => it(x, true)).join("");
+  if (colab.length) h += '<div class="sn-sec">Novidades</div>' + colab.map(x => it(x, false)).join("");
+  if (!rh.length && !colab.length) h += '<div class="sn-vazio">Nenhum aviso por enquanto. 🎉</div>';
+  const p = document.getElementById("sn-painel");
+  p.innerHTML = h;
+  p.querySelectorAll(".sn-go").forEach(b => b.onclick = () => snAbrir(b.dataset.k, b.dataset.r === "1"));
+}
+function snAlternar() {
+  const p = document.getElementById("sn-painel"), b = document.getElementById("sn-btn");
+  const abrir = p.hidden;
+  if (abrir) snDesenhar();
+  p.hidden = !abrir;
+  b.setAttribute("aria-expanded", abrir ? "true" : "false");
+}
+function snFechar() { const p = document.getElementById("sn-painel"); if (!p) return; p.hidden = true; document.getElementById("sn-btn").setAttribute("aria-expanded", "false"); }
+function snMarcar(chaves) {
+  const dis = new Set(snDispensados()); chaves.forEach(k => dis.add(k));
+  try { localStorage.setItem("mcpack_sn_lidos_" + snDados.hoje, JSON.stringify([...dis])); } catch (e) {}
+  snAtualizar();
+}
+function snLerTudo() { const { colab, rh } = snItens(); snMarcar([...colab, ...rh].map(snChave)); }
+function snAbrir(chave, rhv) {
+  const { colab, rh } = snItens();
+  const x = (rhv ? rh : colab).find(y => snChave(y) === chave);
+  if (!x) return;
+  snMarcar([chave]); snFechar();
+  if (rhv) return rhAbrirAba("artes");
+  if (x.tipo === "documento") return rhAbrirAba("meus");
+  avFila = [x.tipo === "aniversario" ? { tipo: "aniversario", nome: snDados.nome, _preview: true } : { tipo: "tempo_empresa", nome: snDados.nome, anos: x.anos, _preview: true }];
+  avProximo();
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") snFechar(); });
+document.addEventListener("click", e => { const p = document.getElementById("sn-painel"); if (p && !p.hidden && !e.target.closest("#sn-painel, #sn-btn")) snFechar(); });
 async function avisosDoDia() {
   if (!currentToken) return;
   let preview = null;
@@ -2221,7 +2329,7 @@ function avMostrar(a) {
   const trilha = emp ? '<div class="av-sec">Sua trajetória na MCPack</div><div class="av-trilha">' + AV_MARCOS.map(m => '<div class="av-no' + (m[0] <= n ? " ok" : "") + (m === ant ? " hoje" : "") + '"><div class="av-ic">' + ic(m[3]) + '</div><b>' + m[1] + '</b><small>' + m[2] + '</small></div>').join("") + '</div>'
     + '<div class="av-prox"><div class="l"><span>Próxima conquista</span><b>' + (prox ? prox[0] + " anos de MCPack · " + prox[2] : "Topo da linha") + '</b></div><div class="av-bar"><i data-pct="' + pct + '"></i></div><small>' + (prox ? n + " de " + prox[0] + " anos concluídos · faltam " + (prox[0] - n) + (prox[0] - n === 1 ? " ano" : " anos") : "Você chegou ao topo.") + '</small></div>' : "";
   const hoje = new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "long", timeZone: "America/Sao_Paulo" });
-  const chips = emp ? '<span class="av-chip">Desde ' + avEsc(a.admissao) + '</span>' + (a.setor ? '<span class="av-chip">Equipe ' + avEsc(a.setor) + '</span>' : "") : '<span class="av-chip">' + avEsc(hoje) + '</span>' + (a.setor ? '<span class="av-chip">Equipe ' + avEsc(a.setor) + '</span>' : "");
+  const chips = emp ? (a.admissao ? '<span class="av-chip">Desde ' + avEsc(a.admissao) + '</span>' : "") + (a.setor ? '<span class="av-chip">Equipe ' + avEsc(a.setor) + '</span>' : "") : '<span class="av-chip">' + avEsc(hoje) + '</span>' + (a.setor ? '<span class="av-chip">Equipe ' + avEsc(a.setor) + '</span>' : "");
   const el = document.createElement("div");
   el.id = "mc-aviso";
   const msgAniv = "Hoje o dia é todo seu, " + avEsc(a.nome) + "! 🎈 A equipe MCPack comemora com você: obrigado por fazer parte da nossa história. Que este novo ciclo traga muita saúde, conquistas e, claro, bastante bolo. 🎂";
