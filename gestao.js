@@ -334,10 +334,10 @@ async function gRenderAgenda(c) {
   const legenda = '<div class="g-leg-ag"><b>Legenda:</b> ' + ve.map(p => '<span class="g-leg-i"><i style="background:' + gVCor(p.id) + '"></i>' + esc(p.name) + '</span>').join("") + '</div>';
   const fut = await gCall("agenda_listar", { de: gParaIso(hoje + "T00:00"), ate: gParaIso(gSomaDias(hoje, 400) + "T00:00"), pessoa_id: gAgVendedor || undefined });
   const prox = fut.eventos.slice().sort((x, y) => new Date(x.inicio) - new Date(y.inicio));
-  const proxHtml = '<div class="admin-card">' + gCabeca("Próximos compromissos", '<span class="g-nota">' + prox.length + ' nos próximos 13 meses</span>') + (prox.length ? '<div class="g-prox">' + prox.map(e => '<button type="button" class="g-ev g-ev-v" style="--vc:' + gVCor(e.pessoa_id) + '" onclick="gAgendaForm(\'' + e.id + '\')"><b>' + gDM(gDiaLocal(e.inicio)) + ' · ' + gHora(e.inicio) + '–' + gHora(e.fim) + '</b> <em>' + esc(e.nome) + '</em> · ' + esc(G_TIPO_AG[e.tipo] || "") + ' · ' + esc(e.titulo) + (e.cliente ? ' · ' + esc(e.cliente) : '') + (e.local ? '<span>' + esc(e.local) + '</span>' : '') + '</button>').join("") + '</div>' : '<div class="rh-vazio">Nenhum compromisso futuro.</div>') + '</div>';
+  const proxHtml = '<div class="admin-card">' + gCabeca("Próximos compromissos", '<span class="g-nota">' + prox.length + ' nos próximos 13 meses</span>') + (prox.length ? '<div class="g-prox">' + prox.map(e => '<div class="g-prox-l"><button type="button" class="g-ev g-ev-v" style="--vc:' + gVCor(e.pessoa_id) + '" onclick="gAgendaForm(\'' + e.id + '\')"><b>' + gDM(gDiaLocal(e.inicio)) + ' · ' + gHora(e.inicio) + '–' + gHora(e.fim) + '</b> <em>' + esc(e.nome) + '</em> · ' + esc(G_TIPO_AG[e.tipo] || "") + ' · ' + esc(e.titulo) + (e.cliente ? ' · ' + esc(e.cliente) : '') + (e.local ? '<span>' + esc(e.local) + '</span>' : '') + '</button><button type="button" class="btn-delete g-prox-x" onclick="gAgendaCancelar(\'' + e.id + '\')" aria-label="Excluir compromisso">Excluir</button></div>').join("") + '</div>' : '<div class="rh-vazio">Nenhum compromisso futuro.</div>') + '</div>';
   c.innerHTML = '<div class="admin-card">' + gCabeca("Agenda comercial", '<span class="rhx-seg"><button type="button" onclick="gAgNav(-1)" aria-label="Mês anterior">‹</button><button type="button" onclick="gAgNav(0)">Hoje</button><button type="button" onclick="gAgNav(1)" aria-label="Próximo mês">›</button></span><input type="month" class="adm-sel" value="' + mesAtual + '" onchange="gAgIr(this.value)" aria-label="Ir para o mês">'
     + (r.todos ? '<select class="adm-sel" aria-label="Vendedor" onchange="gAgVendedor=this.value;gRecarregar(\'agenda\')">' + gOpts(b.vendedores.map(p => [p.id, p.name]), gAgVendedor, "Todos os vendedores") + '</select>' : "") + gBtn("+ Novo compromisso", "gAgendaForm()", "btn-add"))
-    + '<p class="g-nota"><b class="g-mes-t">' + G_MESES[mes - 1] + " de " + ano + '</b> · ' + (r.todos ? "Visão gestor: todos os vendedores. Clique num dia para lançar." : "Você vê a sua agenda. Clique num dia para lançar um compromisso.") + ' Os compromissos também vão para o Outlook.</p>'
+    + '<p class="g-nota"><b class="g-mes-t">' + G_MESES[mes - 1] + " de " + ano + '</b> · ' + (r.todos ? "Visão gestor: todos os vendedores. Clique num dia para lançar." : "Você vê a sua agenda. Clique num dia para lançar um compromisso.") + '</p>'
     + legenda + '<div class="g-mes"><div class="g-mes-h">' + ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(n => '<div>' + n + '</div>').join("") + '</div><div class="g-mes-g">' + dias.map(celula).join("") + '</div></div></div>' + proxHtml;
 }
 function gAgIr(v) { if (!v) return; gAgMes = v + "-01"; gRecarregar("agenda"); }
@@ -361,16 +361,14 @@ async function gAgendaForm(id, dia) {
     + gF("local", "Local ou link", gIn("local", "text", e.local, 'maxlength="160"'), true)
     + gF("part", "Participantes", gPickHtml("ag"), true)
     + gF("obs", "Observação", gIn("obs", "text", e.obs, 'maxlength="400"'), true)
-    + '<div class="g-f full g-nota">Ao salvar, o compromisso vai para o Outlook do vendedor com convite para os participantes.</div>'
-    + (id ? '<div class="g-f full">' + gBtn("Cancelar este compromisso", "gAgendaCancelar('" + id + "')", "btn-delete") + '</div>' : ""));
+    + (id ? '<div class="g-f full">' + gBtn("Excluir compromisso", "gAgendaCancelar('" + id + "')", "btn-delete") + '</div>' : ""));
   rhModalAbrir(id ? "Editar compromisso" : "Novo compromisso", corpo, "Salvar", async () => {
     const r = await gCall("agenda_salvar", { campos: { id, titulo: gV("titulo"), cliente: gV("cliente"), tipo: gV("tipo"), inicio: gParaIso(gV("ini")), fim: gParaIso(gV("fim")), pessoa_id: gV("pessoa") || undefined, local: gV("local"), obs: gV("obs"), participantes: gParts.ag } });
     gRecarregar("agenda");
-    if (r.calendar === "failed") setTimeout(() => alert("Compromisso salvo, mas não foi possível enviar ao Outlook agora."), 60);
   });
   gPickChips("ag");
 }
-function gAgendaCancelar(id) { if (!confirm("Cancelar este compromisso? O evento do Outlook também será apagado.")) return; rhModalFechar(); gAcao("agenda", () => gCall("agenda_cancelar", { id })); }
+function gAgendaCancelar(id) { if (!confirm("Excluir este compromisso?")) return; rhModalFechar(); gAcao("agenda", () => gCall("agenda_cancelar", { id })); }
 
 
 // ───────────── Salas de reunião ─────────────
