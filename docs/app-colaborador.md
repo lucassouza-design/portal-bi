@@ -3,7 +3,7 @@
 App mobile instalável do Portal MCPack, no mesmo formato do Bem-Estar da Renata. Fica em `https://portal.bi.mcpack.com.br/app/` (GitHub Pages, sem build).
 
 ## Instalar
-- **Android (Chrome):** abrir o link e tocar em Instalar (ou menu > Instalar aplicativo).
+- **Android (Chrome):** abrir o link; o cartão "Instalar no celular" da tela de entrada tem o botão "Instalar aplicativo" (ou menu > Instalar aplicativo).
 - **iPhone (Safari):** Compartilhar > Adicionar à Tela de Início.
 
 ## O que tem (v1)
@@ -13,7 +13,7 @@ App mobile instalável do Portal MCPack, no mesmo formato do Bem-Estar da Renata
 | Início | `avisos-api` (`central`, `perfil_get`), `massagem-api` (`status`) | Parabéns de hoje, atalhos, minha massagem, avisos recentes. |
 | Avisos | `avisos-api` (`central`) | Parabéns e documentos novos. "Lido" fica só no aparelho, por dia (igual ao sino do portal). Documentos: `rh-api` (`tipos`, `meus_documentos`, `documento_url`). |
 | Serviços | `massagem-api` (`status`, `book`, `cancel`, `decline`) | Massagem nativa. Cada dashboard liberado ao usuário (`paginas` do login) vira um cartão e abre em tela cheia (iframe, como no portal). Serviço novo = cartão novo, sem aba nova. |
-| Perfil | `avisos-api` (`apelido_salvar`) | Apelido, tema claro/escuro, idioma PT/ES/EN (também no login), instalar o app, sair. |
+| Perfil | `avisos-api` (`apelido_salvar`) | Apelido, tema claro/escuro, idioma PT/ES/EN (também no login) e sair. |
 
 Não tem: notificação push (fica para a v2), tela de ausências/férias do colaborador (hoje só o RH vê, via `ausencia_*`).
 
