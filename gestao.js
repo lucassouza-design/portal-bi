@@ -221,22 +221,87 @@ async function gAgendaForm(id) {
 function gAgendaCancelar(id) { if (!confirm("Cancelar este compromisso?")) return; rhModalFechar(); gAcao("agenda", () => gCall("agenda_cancelar", { id })); }
 
 // ───────────── Salas de reunião ─────────────
-let gSalaDia = null, gSalas = null;
+const G_SLOTS = ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30"];
+let gSalaDia = "", gSalas = null, gSalaSel = null, gArrasta = false, gSalaConv = [];
+const gSlotFim = h => G_SLOTS[G_SLOTS.indexOf(h) + 1] || "18:00";
+function gDiasSala() {
+  const out = []; let d = gHoje();
+  while (out.length < 8) { const w = new Date(d + "T12:00:00Z").getUTCDay(); if (w !== 0 && w !== 6) out.push(d); d = gSomaDias(d, 1); }
+  if (gSalaDia && !out.includes(gSalaDia)) out.unshift(gSalaDia);
+  return out;
+}
+function gSlotOcupado(sala, h) {
+  const ini = new Date(gParaIso(gSalaDia + "T" + h)).getTime(), fim = new Date(gParaIso(gSalaDia + "T" + gSlotFim(h))).getTime();
+  if (fim <= Date.now()) return true;
+  return gSalas.reservas.some(r => r.sala_id === sala && new Date(r.inicio).getTime() < fim && new Date(r.fim).getTime() > ini);
+}
 async function gRenderSalas(c) {
   const b = await gBase();
   if (!gSalaDia) gSalaDia = gHoje();
   const r = await gCall("sala_listar", { de: gParaIso(gSalaDia + "T00:00"), ate: gParaIso(gSomaDias(gSalaDia, 1) + "T00:00") });
-  gSalas = r;
+  gSalas = r; gSalaSel = null; gSalaConv = [];
+  const dias = gDiasSala().map(d => '<button type="button" class="' + (d === gSalaDia ? "on" : "") + '" onclick="gSalaDiaSet(\'' + d + '\')">' + gDM(d) + '</button>').join("");
   const cards = r.salas.map(s => {
     const rs = r.reservas.filter(x => x.sala_id === s.id);
-    return '<div class="g-card"><div class="g-card-t"><strong>' + esc(s.nome) + '</strong>' + (s.capacidade ? gPill("mute", s.capacidade + " lugares") : "") + '</div>'
-      + (rs.length ? rs.map(x => '<div class="g-res"><div><b>' + gHora(x.inicio) + '–' + gHora(x.fim) + '</b> ' + esc(x.titulo) + '<div class="adm-nome">' + esc(x.nome) + '</div></div>' + gBtn("Cancelar", "gSalaCancelar('" + x.id + "')", "btn-delete") + '</div>').join("") : '<div class="adm-nome">Livre o dia todo</div>')
-      + '<div class="g-card-b">' + gBtn("Reservar", "gSalaReservar('" + s.id + "')") + gBtn("Editar sala", "gSalaForm('" + s.id + "')") + '</div></div>';
+    return '<div class="g-sala"><div class="g-sala-h"><h3>' + esc(s.nome) + '</h3>' + (s.capacidade ? gPill("mute", s.capacidade + " lugares") : "") + '</div>'
+      + '<div class="g-nota">Clique e arraste nos horários livres para escolher o período.</div>'
+      + '<div class="g-slots" data-sala="' + s.id + '">' + G_SLOTS.map(h => '<div class="g-slot' + (gSlotOcupado(s.id, h) ? " busy" : "") + '" data-h="' + h + '" data-sala="' + s.id + '">' + h + '</div>').join("") + '</div>'
+      + (rs.length ? '<div class="g-sala-res">' + rs.map(x => '<div class="g-res"><div><b>' + gHora(x.inicio) + '–' + gHora(x.fim) + '</b> ' + esc(x.titulo) + '<div class="adm-nome">' + esc(x.nome) + '</div></div>' + gBtn("Cancelar", "gSalaCancelar('" + x.id + "')", "btn-delete") + '</div>').join("") + '</div>' : "")
+      + '<div class="g-card-b">' + gBtn("Editar sala", "gSalaForm('" + s.id + "')") + '</div></div>';
   }).join("");
-  c.innerHTML = '<div class="admin-card">' + gCabeca("Salas de reunião", '<span class="rhx-seg"><button type="button" onclick="gSalaNav(-1)" aria-label="Dia anterior">‹</button><button type="button" onclick="gSalaNav(0)">Hoje</button><button type="button" onclick="gSalaNav(1)" aria-label="Próximo dia">›</button></span>' + gBtn("+ Nova sala", "gSalaForm()", "btn-add"))
-    + '<p class="g-nota">' + gDia(gSalaDia) + '</p>' + (cards ? '<div class="g-cards">' + cards + '</div>' : '<div class="rh-vazio">Nenhuma sala cadastrada ainda. Cadastre a primeira em "+ Nova sala" e as reservas já funcionam.</div>') + '</div>';
+  c.innerHTML = '<div class="admin-card">' + gCabeca("Reserva de sala", gBtn("+ Nova sala", "gSalaForm()", "btn-edit"))
+    + '<div class="g-dias">' + dias + '<input type="date" id="g-dia-in" value="' + gSalaDia + '" onchange="gSalaDiaSet(this.value)" aria-label="Escolher outro dia"></div>'
+    + (cards ? '<div class="g-salas">' + cards + '</div>' : '<div class="rh-vazio">Nenhuma sala cadastrada ainda.</div>')
+    + '<div class="g-conf" id="g-conf"></div></div>';
 }
-function gSalaNav(n) { gSalaDia = n === 0 ? gHoje() : gSomaDias(gSalaDia, n); gRecarregar("salas"); }
+function gSalaDiaSet(d) { if (!d) return; gSalaDia = d; gRecarregar("salas"); }
+function gSelPintar() {
+  const a = gSalaSel ? Math.min(G_SLOTS.indexOf(gSalaSel.a), G_SLOTS.indexOf(gSalaSel.b)) : -1, z = gSalaSel ? Math.max(G_SLOTS.indexOf(gSalaSel.a), G_SLOTS.indexOf(gSalaSel.b)) : -1;
+  document.querySelectorAll(".g-slot").forEach(e => { const i = G_SLOTS.indexOf(e.dataset.h); e.classList.toggle("sel", !!gSalaSel && e.dataset.sala === gSalaSel.sala && i >= a && i <= z); });
+  const c = document.getElementById("g-conf"); if (!c) return;
+  if (!gSalaSel || gArrasta) { c.classList.remove("on"); return; }
+  const sala = gSalas.salas.find(x => x.id === gSalaSel.sala), ini = G_SLOTS[a], fim = gSlotFim(G_SLOTS[z]);
+  c.innerHTML = '<b>' + esc(sala.nome) + ' · ' + gDia(gSalaDia) + ' · ' + ini + ' às ' + fim + '</b>'
+    + gGrid(gF("titulo", "Assunto", gIn("titulo", "text", "", 'maxlength="120" placeholder="Ex.: Reunião de proposta"'), true)
+      + gF("part", "Participantes", '<div class="g-chips" id="g-chips"></div>' + gSel0("g-part-sel"), true))
+    + '<div class="g-nota">Ao fixar, o convite vai para o seu Outlook e o dos participantes.</div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-add" onclick="gSalaFixar()">Fixar reserva</button><button type="button" class="btn-edit" onclick="gSelLimpar()">Limpar</button></div><div id="g-msg"></div>';
+  c.classList.add("on"); gChipsPintar();
+}
+function gSel0(id) { const b = gBoot; return '<select id="' + id + '" onchange="gPartAdd(this.value);this.value=\'\'">' + gPessoasOpts(b, "", "+ adicionar participante") + '</select>'; }
+function gPartAdd(v) { if (v && !gSalaConv.includes(v)) gSalaConv.push(v); gChipsPintar(); }
+function gPartDel(v) { gSalaConv = gSalaConv.filter(x => x !== v); gChipsPintar(); }
+function gChipsPintar() {
+  const e = document.getElementById("g-chips"); if (!e) return;
+  e.innerHTML = gSalaConv.map(id => { const p = gBoot.pessoas.find(x => String(x.id) === String(id)); return '<span class="g-chip">' + esc(p ? p.name : id) + '<button type="button" onclick="gPartDel(\'' + id + '\')" aria-label="Remover">✕</button></span>'; }).join("");
+}
+function gSelLimpar() { gSalaSel = null; gSelPintar(); }
+async function gSalaFixar() {
+  const a = Math.min(G_SLOTS.indexOf(gSalaSel.a), G_SLOTS.indexOf(gSalaSel.b)), z = Math.max(G_SLOTS.indexOf(gSalaSel.a), G_SLOTS.indexOf(gSalaSel.b));
+  const titulo = gV("titulo").trim(); const m = document.getElementById("g-msg");
+  if (titulo.length < 2) { if (m) { m.textContent = "Informe o assunto da reunião."; m.style.display = "block"; } return; }
+  try {
+    const r = await gCall("sala_reservar", { sala_id: gSalaSel.sala, titulo, pessoa_id: gBoot.employeeId, participantes: gSalaConv, inicio: gParaIso(gSalaDia + "T" + G_SLOTS[a]), fim: gParaIso(gSalaDia + "T" + gSlotFim(G_SLOTS[z])) });
+    await gRecarregar("salas");
+    setTimeout(() => alert(r.calendar === "created" ? "Reserva fixada e convite enviado pelo Outlook." : "Reserva fixada. Não foi possível enviar o convite do Outlook agora."), 50);
+  } catch (e) { if (m) { m.textContent = e.message; m.style.display = "block"; } }
+}
+if (!window.__gSalaDrag) {
+  window.__gSalaDrag = true;
+  document.addEventListener("pointerdown", e => {
+    const s = e.target.closest && e.target.closest(".g-slot"); if (!s || s.classList.contains("busy")) return;
+    gArrasta = true; gSalaSel = { sala: s.dataset.sala, a: s.dataset.h, b: s.dataset.h }; gSelPintar();
+  });
+  document.addEventListener("pointermove", e => {
+    if (!gArrasta || !gSalaSel) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY), s = el && el.closest && el.closest(".g-slot");
+    if (!s || s.dataset.sala !== gSalaSel.sala || s.classList.contains("busy")) return;
+    const i = G_SLOTS.indexOf(gSalaSel.a), j = G_SLOTS.indexOf(s.dataset.h), lo = Math.min(i, j), hi = Math.max(i, j);
+    for (let k = lo; k <= hi; k++) if (gSlotOcupado(gSalaSel.sala, G_SLOTS[k])) return;
+    gSalaSel.b = s.dataset.h; gSelPintar();
+  });
+  document.addEventListener("pointerup", () => { if (gArrasta) { gArrasta = false; gSelPintar(); } });
+}
 function gSalaForm(id) {
   const s = id ? gSalas.salas.find(x => x.id === id) : {};
   rhModalAbrir(id ? "Editar sala" : "Nova sala", gGrid(gF("nome", "Nome", gIn("nome", "text", s.nome, 'maxlength="60"')) + gF("cap", "Lugares", gIn("cap", "number", s.capacidade, 'min="1"'))
@@ -245,15 +310,7 @@ function gSalaForm(id) {
   });
 }
 function gSalaDesativar(id) { if (!confirm("Tirar esta sala da lista? O histórico fica guardado.")) return; rhModalFechar(); gAcao("salas", () => gCall("sala_desativar", { id })); }
-async function gSalaReservar(id) {
-  const b = await gBase(), s = gSalas.salas.find(x => x.id === id);
-  rhModalAbrir("Reservar " + s.nome, gGrid(
-    gF("titulo", "Assunto", gIn("titulo", "text", "", 'maxlength="120"'), true) + gF("pessoa", "Quem reserva", gSel("pessoa", gPessoasOpts(b, b.employeeId, "Escolha…")), true)
-    + gF("ini", "Início", gIn("ini", "datetime-local", gSalaDia + "T09:00")) + gF("fim", "Fim", gIn("fim", "datetime-local", gSalaDia + "T10:00"))), "Reservar", async () => {
-    await gCall("sala_reservar", { sala_id: id, titulo: gV("titulo"), pessoa_id: gV("pessoa"), inicio: gParaIso(gV("ini")), fim: gParaIso(gV("fim")) }); gRecarregar("salas");
-  });
-}
-function gSalaCancelar(id) { gAcao("salas", () => gCall("sala_cancelar_reserva", { id }), "Cancelar esta reserva?"); }
+function gSalaCancelar(id) { gAcao("salas", () => gCall("sala_cancelar_reserva", { id }), "Cancelar esta reserva? O convite do Outlook também será apagado."); }
 
 // ───────────── Ponto e banco de horas ─────────────
 async function gRenderPonto(c) {
