@@ -312,7 +312,13 @@
   .modal .field { margin-bottom:14px; }
   .modal .field label { font-size:13px; font-weight:600; color:var(--head); display:block; margin-bottom:6px; }
   .modal .field input { padding:0 14px; }
-  .pages-checkboxes { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+  .pages-checkboxes { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:2px 10px; margin-top:6px; max-height:280px; overflow:auto; border:1px solid var(--border); border-radius:12px; padding:6px; }
+  .pages-checkboxes label { background:none !important; border:0 !important; border-radius:8px !important; padding:6px 8px !important; min-height:0 !important; gap:8px; font-size:13px; }
+  .pages-checkboxes label:hover { background:var(--bg2) !important; }
+  .pages-checkboxes label:has(input:checked) { background:var(--bg2) !important; }
+  .field .pages-checkboxes input[type=checkbox] { width:16px; height:16px; min-width:16px; padding:0; margin:0; flex:none; accent-color:var(--navy); }
+  .pg-bar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:6px; }
+  .field .pg-bar input[type=search] { flex:1 1 160px; min-width:140px; height:36px; padding:0 10px; }
   .pages-checkboxes label { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text); cursor:pointer; background:var(--white); border:1.5px solid var(--input-bd); border-radius:12px; padding:8px 12px; min-height:40px; transition:all .15s; }
   .pages-checkboxes label:hover { border-color:var(--navy); }
   .pages-checkboxes label:has(input:checked) { border-color:var(--navy); background:var(--bg2); }
@@ -514,6 +520,33 @@
   @media (prefers-reduced-motion:reduce) { .av-foto, .av-tt .l { animation:none; } }
   @media (max-width:700px) { .av-head { flex-direction:column; text-align:center; padding:22px 18px; } .av-body { padding:18px; } .av-no small { display:none; } .av-ht h2 { font-size:21px; } }
   @media (prefers-reduced-motion:reduce) { #mc-aviso, .av-modal, .av-no.hoje .av-ic { animation:none; } .av-anel .p { animation:none; stroke-dashoffset:0; } .av-bar i { transition:none; } }
+  .g-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; }
+  .g-f { display:flex; flex-direction:column; gap:4px; min-width:0; }
+  .g-f.full, .g-h.full { grid-column:1 / -1; }
+  .g-f label { font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  .g-f input, .g-f select, .g-f textarea { min-height:38px; border:1px solid var(--input-bd); border-radius:10px; padding:6px 10px; background:var(--white); color:var(--text); font:inherit; font-size:13px; }
+  .g-h { font-size:12px; font-weight:700; color:var(--head); padding-top:6px; border-top:1px solid var(--border); }
+  .g-pill { display:inline-block; border-radius:999px; padding:2px 10px; font-size:11px; font-weight:700; white-space:nowrap; }
+  .g-pill.ok { background:#e3f6ea; color:#1a7f3c; }
+  .g-pill.bad { background:#fde4e0; color:#b3261e; }
+  .g-pill.warn { background:#fff3d6; color:#8a5a00; }
+  .g-pill.mute { background:#eef1f5; color:var(--muted); }
+  .g-nota { font-size:12px; color:var(--muted); margin:0 0 12px; }
+  .g-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; margin-bottom:16px; }
+  .g-card { border:1px solid var(--border); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:8px; background:var(--white); font-size:13px; }
+  .g-card-t { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .g-card-b { display:flex; gap:6px; flex-wrap:wrap; margin-top:auto; }
+  .g-res { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-top:1px solid var(--border); font-size:12px; }
+  .g-semana { display:grid; grid-template-columns:repeat(7,minmax(130px,1fr)); gap:8px; overflow-x:auto; }
+  .g-dia { border:1px solid var(--border); border-radius:12px; padding:8px; display:flex; flex-direction:column; gap:6px; min-height:120px; background:var(--white); }
+  .g-dia.hoje { border-color:var(--navy); box-shadow:0 0 0 1px var(--navy); }
+  .g-dia-t { font-size:11px; font-weight:700; color:var(--head); text-transform:uppercase; letter-spacing:.04em; }
+  .g-ev { text-align:left; border:0; border-left:4px solid var(--navy); border-radius:8px; padding:6px 8px; background:var(--tab-hover); color:var(--text); font:inherit; font-size:12px; cursor:pointer; }
+  .g-ev span { display:block; font-size:11px; color:var(--muted); }
+  .g-ev-visita { border-left-color:#1a7f3c; } .g-ev-reuniao { border-left-color:#2f66bd; } .g-ev-ligacao { border-left-color:#8a5a00; } .g-ev-feira { border-left-color:#7a3db5; } .g-ev-outro { border-left-color:#5a6a85; }
+  .g-neg { color:var(--danger); font-weight:700; } .g-pos { color:#1a7f3c; font-weight:700; }
+  #g-msg { display:none; margin-top:8px; font-size:12px; color:var(--danger); }
+  @media (max-width:640px) { .g-grid { grid-template-columns:1fr; } }
 </style>
 <!-- Google Analytics -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-J61J4685WD"></script>
@@ -636,7 +669,7 @@
           <div class="adm-bar">
             <input type="search" id="adm-q" class="adm-q" placeholder="Buscar por nome, e-mail, matrícula ou ID Odoo" aria-label="Buscar usuário" autocomplete="off" oninput="admDesenhar()"/>
             <select id="adm-f-st" class="adm-sel" aria-label="Filtrar por status do portal" onchange="admDesenhar()"><option value="">Portal: todos</option><option value="ativo">Portal: ativos</option><option value="inativo">Portal: inativos</option></select>
-            <select id="adm-f-od" class="adm-sel" aria-label="Filtrar por acesso ao Odoo" onchange="admDesenhar()"><option value="">Odoo: todos</option><option value="interno">Odoo interno</option><option value="portal">Portal (técnico)</option><option value="sem">Sem acesso</option><option value="semvinc">Sem vínculo</option></select>
+            <select id="adm-f-od" class="adm-sel" aria-label="Filtrar por acesso ao Odoo" onchange="admDesenhar()"><option value="">Odoo: todos</option><option value="interno">Odoo · todos os apps</option><option value="portal">Só Team Service</option><option value="sem">Sem acesso</option><option value="semvinc">Sem vínculo</option></select>
             <span id="adm-count" class="odoo-sub"></span>
           </div>
           <div class="table-scroll">
@@ -657,7 +690,8 @@
     <div class="field"><label for="modal-usuario" id="modal-usuario-label">E-mail (será o usuário de acesso)</label><input type="text" id="modal-usuario" placeholder="nome@mcpack.com.br" autocapitalize="none" spellcheck="false"/></div>
     <div class="field"><label for="modal-senha">Senha (deixe em branco para não alterar)</label><input type="password" id="modal-senha" placeholder="nova senha"/></div>
     <div class="field">
-      <label>Páginas liberadas</label>
+      <label>Páginas liberadas <span id="pg-count" class="odoo-sub"></span></label>
+      <div class="pg-bar"><input type="search" id="pg-q" placeholder="Filtrar páginas" aria-label="Filtrar páginas" autocomplete="off" oninput="pgFiltrar()"/><button type="button" class="odoo-link" onclick="pgMarcar(true)">Marcar visíveis</button><button type="button" class="odoo-link" onclick="pgMarcar(false)">Limpar visíveis</button></div>
       <div class="pages-checkboxes" id="pages-checkboxes"></div>
     </div>
     <div class="modal-footer">
@@ -878,7 +912,12 @@ const RH_ABAS = [
   { key: "docs", label: "Documentos", area: "rh_documentos", modo: "rh", icone: "up" },
   { key: "consolidado", label: "Consolidado", area: "rh_consolidado", modo: "rh", icone: "list" },
   { key: "artes", label: "Central de Artes", area: "rh_editar", modo: "rh", icone: "people" },
-  { key: "ausencias", label: "Folgas e férias", area: "rh_pessoas", modo: "rh", icone: "list" }
+  { key: "ausencias", label: "Folgas e férias", area: "rh_pessoas", modo: "rh", icone: "list" },
+  { key: "viagens", label: "Viagens", area: "gestao_viagens", modo: "gestao", icone: "plane" },
+  { key: "carros", label: "Controle de carros", area: "gestao_carros", modo: "gestao", icone: "car" },
+  { key: "agenda", label: "Agenda comercial", area: "gestao_agenda", modo: "gestao", icone: "cal" },
+  { key: "salas", label: "Reserva de sala", area: "gestao_salas", modo: "gestao", icone: "build" },
+  { key: "ponto", label: "Ponto e banco de horas", area: "gestao_ponto", modo: "gestao", icone: "clock" }
 ];
 // ── Shell: menu lateral e views ──
 const ICONES = {
@@ -898,6 +937,9 @@ const ICONES = {
   cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   build: '<path d="M4 21V7l8-4 8 4v14M9 21v-6h6v6"/>',
   brief: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4h6v3M3 13h18"/>',
+  plane: '<path d="M10.5 13.5 3 11l1-2 8 1 5-6 2 1-3 7 4 2-1 2-6-1-3 5-2-1z"/>',
+  car: '<path d="M5 16V11l2-5h10l2 5v5M3 16h18M7 16v3M17 16v3"/><circle cx="8" cy="13" r=".8"/><circle cx="16" cy="13" r=".8"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   cam: '<path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.5"/>'
 };
 function svgIcone(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONES[n] || "") + '</svg>'; }
@@ -908,6 +950,7 @@ function entradasDisponiveis() {
   if (rhAreas.includes("colaborador")) e.push("colab");
   if (rhAreas.some(a => a.startsWith("rh_"))) e.push("rh");
   if (currentPages.length) e.push("dash");
+  if (rhAreas.some(a => a.startsWith("gestao_"))) e.push("gestao");
   if (isAdmin()) e.push("admin");
   if (massagemPreviewPermitida()) e.push("massagem");
   return e;
@@ -916,9 +959,10 @@ let menuGrupo = null, menuAtivo = null;
 function gruposMenu() {
   const abas = m => RH_ABAS.filter(a => a.modo === m && rhAreas.includes(a.area)).map(a => ({ k: "rh:" + a.key, l: a.label, i: a.icone, fn: () => rhAbrirAba(a.key) }));
   const g = [];
-  const colab = abas("colab"), rh = abas("rh");
+  const colab = abas("colab"), rh = abas("rh"), gest = abas("gestao");
   if (colab.length) g.push({ k: "colab", t: "Meu cadastro", r: "Meu cad.", i: "user", itens: colab });
   if (rh.length) g.push({ k: "rh", t: "RH", r: "RH", i: "people", itens: rh });
+  if (gest.length) g.push({ k: "gestao", t: "Gestão", r: "Gestão", i: "brief", itens: gest });
   if (currentPages.length) g.push({ k: "dash", t: "Dashboards", r: "Dashb.", i: "chart", itens: [...currentPages].sort((a, b) => a.label.localeCompare(b.label, "pt-BR", { sensitivity: "base" })).map(pg => ({ k: "dash:" + pg.key, l: pg.label, i: "chart", fn: () => abrirPagina(pg.key) })) });
   if (isAdmin()) g.push({ k: "admin", t: "Acessos", r: "Acessos", i: "shield", itens: [{ k: "admin", l: "Usuários e acessos", i: "shield", fn: irParaAdmin }] });
   if (massagemPreviewPermitida()) g.push({ k: "massagem", t: "Massagem", r: "Mass.", i: "wellness", itens: [{ k: "massagem", l: "Massagem e bem-estar", i: "wellness", fn: abrirMassagem }] });
@@ -999,6 +1043,7 @@ function decidirEntrada(target) {
   if (ent.length >= 2) return mostrarHub();
   if (ent[0] === "colab") return irParaRH("colab");
   if (ent[0] === "rh") return irParaRH("rh");
+  if (ent[0] === "gestao") return irParaRH("gestao");
   if (ent[0] === "admin") return irParaAdmin();
   if (ent[0] === "massagem") return abrirMassagem();
   entrarDashboards();
@@ -1017,6 +1062,7 @@ function mostrarHub() {
   const defs = {
     colab: { t: "Meu cadastro", d: "Meus holerites, documentos e dados cadastrais.", i: "user", fn: "irParaRH('colab')" },
     rh: { t: "RH", d: "Cadastro de pessoas, documentos e consolidado.", i: "people", fn: "irParaRH('rh')" },
+    gestao: { t: "Gestão", d: "Viagens, carros, agenda comercial, salas e banco de horas.", i: "brief", fn: "irParaRH('gestao')" },
     admin: { t: "Acessos", d: "Usuários e páginas liberadas nos dashboards.", i: "shield", fn: "irParaAdmin()" },
     dash: { t: "Dashboards", d: "Indicadores comerciais, financeiros e de operação.", i: "chart", fn: "entrarDashboards()" },
     massagem: { t: "Massagem", d: "Agende seu horário semanal de bem-estar.", i: "wellness", fn: "abrirMassagem()" }
@@ -1117,10 +1163,11 @@ async function irParaRH(modo) {
 async function rhAbrirAba(key) {
   const a = RH_ABAS.find(x => x.key === key);
   if (!a || !rhAreas.includes(a.area) || (key === "artes" && !rhAreas.includes("rh_pessoas"))) return;
-  mostrarView("rh", a.label, a.modo === "rh" ? "RH" : "Meu cadastro");
+  mostrarView("rh", a.label, a.modo === "rh" ? "RH" : a.modo === "gestao" ? "Gestão" : "Meu cadastro");
   marcarAtivo("rh:" + key);
   const c = document.getElementById("rh-content");
   c.innerHTML = '<div class="rh-vazio">Carregando…</div>';
+  if (a.modo === "gestao") { gestaoAbrir(key, c).catch(e => { c.innerHTML = '<div class="admin-card"><div class="rh-vazio">' + esc(e.message) + '</div></div>'; }); return; }
   if (!rhTipos.length) { try { rhTipos = (await rhCall("tipos")).tipos; } catch (e) {} }
   const fn = { meus: rhRenderMeus, dados: rhRenderDados, pessoas: rhRenderPessoas, docs: rhRenderDocs, consolidado: rhRenderConsolidado, artes: rhRenderArtes, ausencias: rhRenderAusencias }[key];
   fn(c).catch(e => { c.innerHTML = '<div class="admin-card"><div class="rh-vazio">' + esc(e.message) + '</div></div>'; });
@@ -1957,7 +2004,7 @@ function odooCelHtml(u) {
   if (!l) return '<div class="odoo-cel"><span class="odoo-pill sem">—</span><button class="odoo-link" type="button">Vincular</button></div>';
   if (!l.vinculado) return '<div class="odoo-cel"><span class="odoo-pill sem">Sem vínculo</span>' + (l.sugestao ? '<span class="odoo-sub">Sugestão: ' + esc(l.sugestao.name) + '</span>' : '') + '<button class="odoo-link" type="button">Vincular</button></div>';
   const f = l.funcionario || {};
-  const pill = { interno: ['sim', 'Odoo interno'], portal: ['port', 'Portal (técnico)'], sem: ['nao', f.user_id ? 'Odoo desativado' : 'Sem acesso'] }[sit];
+  const pill = { interno: ['sim', 'Odoo · todos os apps'], portal: ['port', 'Só Team Service'], sem: ['nao', f.user_id ? 'Odoo desativado' : 'Sem acesso'] }[sit];
   return '<div class="odoo-cel"><span class="odoo-pill ' + pill[0] + '">' + pill[1] + '</span><span class="odoo-sub">ID Odoo ' + esc(f.id || "?") + '</span><button class="odoo-link" type="button">Gerenciar</button></div>';
 }
 function odooFechar() { const o = document.getElementById("odoo-modal"); if (o) o.remove(); }
@@ -1978,8 +2025,8 @@ function odooDesenhar(uid) {
   if (l.vinculado) {
     const f = l.funcionario || {};
     b.innerHTML = '<div class="field"><label>Funcionário no Odoo</label><div><strong>' + esc(f.name || "") + '</strong><div class="odoo-sub">' + esc([f.matricula ? "Matrícula " + f.matricula : "Sem matrícula no Odoo", "ID Odoo " + f.id, f.email || "", f.ativo === false ? "funcionário arquivado" : ""].filter(Boolean).join(" · ")) + '</div></div></div>'
-      + '<div class="field"><label>Usuário no Odoo' + (f.user_id ? (l.tipo === "portal" ? " · portal (técnico)" : " · interno (licença)") : "") + '</label>' + (f.user_id
-        ? '<div class="toggle-wrap"><label class="toggle"><input type="checkbox" id="odoo-acesso" ' + (l.acesso ? "checked" : "") + ' aria-label="Acesso ao Odoo"><span class="toggle-slider"></span></label><span class="toggle-label ' + (l.acesso ? "ativo" : "inativo") + '">' + (l.acesso ? (l.tipo === "portal" ? "Acesso do técnico: Sim" : "Acesso ao Odoo: Sim") : (l.tipo === "portal" ? "Acesso do técnico: Não" : "Acesso ao Odoo: Não")) + '</span></div><div class="odoo-sub" style="margin-top:6px">Login: ' + esc(l.login || "") + '. Ligar ou desligar aqui ativa ou arquiva o usuário no Odoo.</div>'
+      + '<div class="field"><label>Usuário no Odoo' + (f.user_id ? (l.tipo === "portal" ? " · só Team Service (portal)" : " · todos os apps (licença interna)") : "") + '</label>' + (f.user_id
+        ? '<div class="toggle-wrap"><label class="toggle"><input type="checkbox" id="odoo-acesso" ' + (l.acesso ? "checked" : "") + ' aria-label="Acesso ao Odoo"><span class="toggle-slider"></span></label><span class="toggle-label ' + (l.acesso ? "ativo" : "inativo") + '">' + (l.acesso ? (l.tipo === "portal" ? "Team Service: Sim" : "Odoo (todos os apps): Sim") : (l.tipo === "portal" ? "Team Service: Não" : "Odoo (todos os apps): Não")) + '</span></div><div class="odoo-sub" style="margin-top:6px">Login: ' + esc(l.login || "") + '. Ligar ou desligar aqui ativa ou arquiva o usuário no Odoo.</div>'
         : '<div class="odoo-sub">Este funcionário não tem usuário no Odoo (sem licença). O usuário precisa ser criado no Odoo.</div>') + '</div>'
       + '<div style="margin-top:10px"><button type="button" class="btn-edit" id="odoo-desv">Desvincular</button></div>';
     const cb = document.getElementById("odoo-acesso");
@@ -2099,13 +2146,27 @@ async function renderCheckboxes(selectedIds) {
     const data = await resp.json();
     allPages = data.paginas || [];
     div.innerHTML = "";
-    allPages.forEach(pg => {
+    allPages.slice().sort((a, b) => String(a.label).localeCompare(String(b.label), "pt-BR", { sensitivity: "base" })).forEach(pg => {
       const checked = selectedIds.includes(pg.id) ? "checked" : "";
-      div.innerHTML += `<label><input type="checkbox" value="${pg.id}" ${checked}/><span>${esc(pg.label)}</span></label>`;
+      div.innerHTML += `<label><input type="checkbox" value="${pg.id}" ${checked} onchange="pgContar()"/><span>${esc(pg.label)}</span></label>`;
     });
+    const q = document.getElementById("pg-q"); if (q) q.value = "";
+    pgContar();
   } catch {
     div.innerHTML = "<span style='color:var(--danger);font-size:12px'>Erro ao carregar páginas.</span>";
   }
+}
+function pgContar() {
+  const n = document.querySelectorAll("#pages-checkboxes input:checked").length, t = document.querySelectorAll("#pages-checkboxes input").length;
+  const el = document.getElementById("pg-count"); if (el) el.textContent = "(" + n + " de " + t + ")";
+}
+function pgFiltrar() {
+  const q = rhNorm((document.getElementById("pg-q") || {}).value || "");
+  document.querySelectorAll("#pages-checkboxes label").forEach(l => { l.style.display = !q || rhNorm(l.textContent).includes(q) ? "" : "none"; });
+}
+function pgMarcar(on) {
+  document.querySelectorAll("#pages-checkboxes label").forEach(l => { if (l.style.display !== "none") l.querySelector("input").checked = on; });
+  pgContar();
 }
 function fecharModal() { document.getElementById("modal-overlay").classList.remove("active"); }
 async function salvarUsuario() {
@@ -2843,6 +2904,7 @@ carregarSessao();
   document.addEventListener('visibilitychange',sync);if(reduced.addEventListener)reduced.addEventListener('change',sync);sync();
 })();
 </script>
+<script src="gestao.js?v=20261202-gestao"></script>
 <script src="i18n.js?v=20261127-grade-massagem"></script>
 </body>
 </html>
