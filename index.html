@@ -570,6 +570,16 @@
   .gv-mini i { font-style:normal; font-size:10px; color:var(--muted); } .gv-mini button { border:0; background:transparent; color:var(--text); font:inherit; font-size:12px; padding:6px 0; border-radius:6px; cursor:pointer; position:relative; }
   .gv-mini button:hover { background:var(--tab-hover); } .gv-mini button.hoje { background:var(--navy); color:#fff; } .gv-mini button.tem::after { content:''; position:absolute; bottom:1px; left:50%; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:var(--navy2); }
   .gv-ln { display:flex; gap:10px; align-items:center; margin-top:8px; } .gv-lk { flex:1; text-align:left; border:0; background:transparent; font:inherit; color:var(--text); cursor:pointer; display:flex; flex-direction:column; min-width:0; padding:0; } .gv-lk small { color:var(--muted); }
+  .gv-chip.brand { border-left-color:var(--navy); background:#e4edf9; color:var(--navy); }
+  .gv-lista { display:flex; flex-direction:column; gap:6px; }
+  .gv-li { text-align:left; border:1px solid var(--border); background:var(--white); color:var(--text); border-radius:10px; padding:9px 11px; font:inherit; font-size:13px; cursor:pointer; display:flex; flex-direction:column; gap:2px; }
+  .gv-li small { color:var(--muted); font-size:11.5px; } .gv-li:hover { border-color:var(--navy); } .gv-li.on { border-color:var(--navy); box-shadow:inset 4px 0 0 var(--navy); background:var(--tab-hover); }
+  .gv-heat { display:grid; gap:3px; font-size:11px; } .gv-heat>i { font-style:normal; color:var(--muted); text-align:center; align-self:center; } .gv-heat>b { font-weight:600; font-size:12px; align-self:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .gv-heat>span { height:26px; border-radius:5px; display:grid; place-items:center; font-size:12px; background:var(--bg2); color:#fff; }
+  .gv-semaf { display:inline-block; width:12px; height:12px; border-radius:50%; vertical-align:middle; margin-right:6px; }
+  .gv-spark { display:flex; align-items:flex-end; gap:2px; height:26px; } .gv-spark i { flex:1; background:var(--navy); border-radius:2px 2px 0 0; opacity:.75; min-width:3px; }
+  .gv-per { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:0 0 14px; }
+  .gv-lin { width:100%; height:130px; display:block; }
   .g-neg { color:var(--danger); font-weight:700; } .g-pos { color:#1a7f3c; font-weight:700; }
   #g-msg { display:none; margin-top:8px; font-size:12px; color:var(--danger); }
   .g-dias { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:0 0 14px; }
