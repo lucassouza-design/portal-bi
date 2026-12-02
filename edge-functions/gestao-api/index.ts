@@ -80,6 +80,45 @@ async function pessoaExiste(id: number) {
   if (!p) throw new Erro("Pessoa não encontrada.", 404);
 }
 
+// ── Microsoft Graph: convite do Outlook (best-effort: nunca derruba a reserva) ──
+// Usa os mesmos secrets da massagem-api (MS_MASSAGEM_*), permissão de aplicativo Calendars.ReadWrite.
+async function graphToken(): Promise<string | null> {
+  const t = Deno.env.get("MS_MASSAGEM_TENANT_ID"), cid = Deno.env.get("MS_MASSAGEM_CLIENT_ID"), sec = Deno.env.get("MS_MASSAGEM_CLIENT_SECRET");
+  if (!t || !cid || !sec) return null;
+  const r = await fetch("https://login.microsoftonline.com/" + encodeURIComponent(t) + "/oauth2/v2.0/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: cid, client_secret: sec, scope: "https://graph.microsoft.com/.default", grant_type: "client_credentials" }) });
+  if (!r.ok) return null;
+  return (await r.json()).access_token ?? null;
+}
+async function criarConvite(organizador: string, titulo: string, sala: string, ini: string, fim: string, convidados: { email: string; nome: string }[]): Promise<{ status: "created" | "failed" | "skipped"; id?: string }> {
+  try {
+    const tk = await graphToken(); if (!tk || !organizador.includes("@")) return { status: "skipped" };
+    const r = await fetch("https://graph.microsoft.com/v1.0/users/" + encodeURIComponent(organizador) + "/events", {
+      method: "POST", headers: { Authorization: "Bearer " + tk, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        subject: titulo, location: { displayName: sala },
+        body: { contentType: "text", content: "Reunião na " + sala + ". Reserva feita pelo Portal BI MCPack." },
+        start: { dateTime: ini.slice(0, 19), timeZone: "UTC" }, end: { dateTime: fim.slice(0, 19), timeZone: "UTC" },
+        attendees: convidados.map((x) => ({ emailAddress: { address: x.email, name: x.nome }, type: "required" })),
+        isReminderOn: true, reminderMinutesBeforeStart: 15, showAs: "busy",
+      }),
+    });
+    if (!r.ok) { console.error("graph create", r.status, await r.text()); return { status: "failed" }; }
+    const j = await r.json(); return j.id ? { status: "created", id: j.id } : { status: "failed" };
+  } catch { return { status: "failed" }; }
+}
+async function apagarConvite(organizador: string, id: string): Promise<boolean> {
+  try {
+    const tk = await graphToken(); if (!tk) return false;
+    const r = await fetch("https://graph.microsoft.com/v1.0/users/" + encodeURIComponent(organizador) + "/events/" + encodeURIComponent(id), { method: "DELETE", headers: { Authorization: "Bearer " + tk } });
+    return r.ok || r.status === 404;
+  } catch { return false; }
+}
+const emailDe = async (id: number): Promise<{ email: string; nome: string } | null> => {
+  const { data } = await supabase.from("odoo_hr_employee").select("name, work_email").eq("id", id).maybeSingle();
+  const e = String(data?.work_email ?? "").trim().toLowerCase();
+  return e.includes("@") ? { email: e, nome: data?.name ?? e } : null;
+};
+
 Deno.serve(async (req) => {
   const H = cors(req);
   if (req.method === "OPTIONS") return new Response(null, { headers: H });
@@ -333,18 +372,32 @@ Deno.serve(async (req) => {
         const titulo = txt(b.titulo, 120); if (titulo.length < 2) throw new Erro("Informe o assunto da reunião.");
         const ini = instante(b.inicio, "Início"), fim = instante(b.fim, "Fim");
         if (fim <= ini) throw new Erro("O fim precisa ser depois do início.");
-        const { data: s } = await supabase.from("gestao_salas").select("id").eq("id", String(b.sala_id)).eq("ativo", true).maybeSingle();
+        const parts = [...new Set((Array.isArray(b.participantes) ? b.participantes : []).map((x: unknown) => inteiro(x, "Participante")))].filter((x) => x !== pessoa).slice(0, 30) as number[];
+        const { data: s } = await supabase.from("gestao_salas").select("id, nome").eq("id", String(b.sala_id)).eq("ativo", true).maybeSingle();
         if (!s) throw new Erro("Sala não encontrada.", 404);
         const { data: choque } = await supabase.from("gestao_sala_reservas").select("id").eq("sala_id", s.id).eq("cancelada", false).lt("inicio", fim).gt("fim", ini).limit(1);
         if (choque && choque.length) throw new Erro("Esta sala já está reservada nesse horário.", 409);
-        const { data: n, error } = await supabase.from("gestao_sala_reservas").insert({ sala_id: s.id, pessoa_id: pessoa, titulo, inicio: ini, fim, criado_por: c.username }).select("id").single();
+        const { data: n, error } = await supabase.from("gestao_sala_reservas").insert({ sala_id: s.id, pessoa_id: pessoa, titulo, inicio: ini, fim, criado_por: c.username, participantes: parts }).select("id").single();
         if (error) throw new Erro(error.message, 500);
         await audit("reservar_sala", "sala", n.id);
-        return ok({}, H);
+        // Convite do Outlook (depois da reserva confirmada)
+        let calendar = "skipped";
+        try {
+          const org = await emailDe(pessoa);
+          const convidados = (await Promise.all(parts.map(emailDe))).filter((x): x is { email: string; nome: string } => !!x);
+          if (org) {
+            const ev = await criarConvite(org.email, titulo, s.nome, ini, fim, convidados);
+            calendar = ev.status;
+            await supabase.from("gestao_sala_reservas").update({ outlook_status: ev.status, outlook_event_id: ev.id ?? null }).eq("id", n.id);
+          }
+        } catch { calendar = "failed"; }
+        return ok({ calendar }, H);
       }
       case "sala_cancelar_reserva": {
         area("gestao_salas");
+        const { data: rv } = await supabase.from("gestao_sala_reservas").select("pessoa_id, outlook_event_id").eq("id", String(b.id)).maybeSingle();
         await supabase.from("gestao_sala_reservas").update({ cancelada: true }).eq("id", String(b.id));
+        if (rv?.outlook_event_id && rv.pessoa_id) { const org = await emailDe(rv.pessoa_id); if (org) await apagarConvite(org.email, rv.outlook_event_id); }
         await audit("cancelar_reserva_sala", "sala", String(b.id));
         return ok({}, H);
       }
