@@ -382,12 +382,17 @@ function gSlotOcupado(sala, h) {
   return gSalas.reservas.some(r => r.sala_id === sala && new Date(r.inicio).getTime() < fim && new Date(r.fim).getTime() > ini);
 }
 let gSalaEsc = null;
-function gSalaEscolher(id) { gSalaEsc = id; gSalaSel = null; gRecarregar("salas"); }
+let gSalaC = null;
+function gSalaEscolher(id) { gSalaEsc = id; gSalaSel = null; gParts.sala = []; if (gSalas && gSalaC && gSalaC.isConnected) gSalaDesenhar(gSalaC); else gRecarregar("salas"); }
 async function gRenderSalas(c) {
   const b = await gBase();
   if (!gSalaDia) gSalaDia = gHoje();
   const r = await gCall("sala_listar", { de: gParaIso(gSalaDia + "T00:00"), ate: gParaIso(gSomaDias(gSalaDia, 1) + "T00:00") });
-  gSalas = r; gSalaSel = null; gParts.sala = [];
+  gSalas = r; gSalaSel = null; gParts.sala = []; gSalaC = c;
+  gSalaDesenhar(c);
+}
+function gSalaDesenhar(c) {
+  const r = gSalas;
   if (gSalaEsc && !r.salas.find(x => x.id === gSalaEsc)) gSalaEsc = null;
   const s = gSalaEsc ? r.salas.find(x => x.id === gSalaEsc) : null;
   const tiles = r.salas.map(x => '<button type="button" class="rhx-tpl' + (x.id === gSalaEsc ? " on" : "") + '" aria-pressed="' + (x.id === gSalaEsc) + '" onclick="gSalaEscolher(\'' + x.id + '\')"><b>' + esc(x.nome) + '</b><small>' + (x.online ? "Online · link do Teams" : (x.capacidade ? x.capacidade + " lugares" : "Presencial")) + '</small></button>').join("");
