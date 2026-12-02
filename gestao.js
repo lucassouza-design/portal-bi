@@ -81,7 +81,7 @@ function gArquivoB64(file, maxBytes) {
 
 function gestaoAbrir(key, c) {
   gFA = gFiltro && gFiltro.key === key ? gFiltro : null; gFiltro = null;
-  const fn = { adm: gRenderAdm, viagens: gRenderViagens, carros: gRenderCarros, agenda: gRenderAgenda, salas: gRenderSalas, ponto: gRenderPonto, humor: gRenderHumor, docs_cert: gRenderDocs }[key];
+  const fn = { adm: gRenderAdm, viagens: gRenderViagens, carros: gRenderCarros, agenda: gRenderAgenda, salas: gRenderSalas, ponto: gRenderPonto, humor: gRenderHumor, docs_cert: gRenderDocs, consumo: gRenderConsumo }[key];
   return fn(c);
 }
 
@@ -286,8 +286,28 @@ async function gCarroRegistro(id) {
   });
 }
 
+
+// ── seletor de pessoas com busca (participantes) ──
+const gParts = { sala: [], ag: [] };
+const gNorm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const gPickHtml = kind => '<div class="g-chips" id="g-chips-' + kind + '"></div><div class="g-pick"><input type="search" id="g-pick-' + kind + '" placeholder="Buscar pessoa para convidar…" autocomplete="off" oninput="gPickBusca(\'' + kind + '\')" onfocus="gPickBusca(\'' + kind + '\')"><div class="g-pick-l" id="g-pick-l-' + kind + '" hidden></div></div>';
+function gPickBusca(kind) {
+  const inp = document.getElementById("g-pick-" + kind), l = document.getElementById("g-pick-l-" + kind); if (!inp || !l) return;
+  const q = gNorm(inp.value);
+  const lista = gBoot.pessoas.filter(p => !gParts[kind].includes(String(p.id)) && p.id !== gBoot.employeeId && (!q || gNorm(p.name).includes(q))).slice(0, 8);
+  l.innerHTML = lista.length ? lista.map(p => '<button type="button" onmousedown="event.preventDefault();gPickAdd(\'' + kind + "'," + p.id + ')">' + esc(p.name) + (p.dep ? '<small>' + esc(p.dep) + '</small>' : '') + '</button>').join("") : '<div class="adm-nome" style="padding:8px 10px">Ninguém encontrado</div>';
+  l.hidden = false;
+}
+function gPickAdd(kind, id) { id = String(id); if (!gParts[kind].includes(id)) gParts[kind].push(id); const inp = document.getElementById("g-pick-" + kind); if (inp) inp.value = ""; document.getElementById("g-pick-l-" + kind).hidden = true; gPickChips(kind); }
+function gPickDel(kind, id) { gParts[kind] = gParts[kind].filter(x => x !== String(id)); gPickChips(kind); }
+function gPickChips(kind) {
+  const e = document.getElementById("g-chips-" + kind); if (!e) return;
+  e.innerHTML = gParts[kind].map(id => { const p = gBoot.pessoas.find(x => String(x.id) === String(id)); return '<span class="g-chip">' + esc(p ? p.name : id) + '<button type="button" onclick="gPickDel(\'' + kind + "'," + id + ')" aria-label="Remover">✕</button></span>'; }).join("");
+}
+document.addEventListener("click", e => { if (!e.target.closest || !e.target.closest(".g-pick")) document.querySelectorAll(".g-pick-l").forEach(l => { l.hidden = true; }); });
+
 // ───────────── Agenda comercial (calendário do mês, como no Outlook) ─────────────
-let gAgMes = null, gAgVendedor = "", gAgEventos = [], gAgPart = [];
+let gAgMes = null, gAgVendedor = "", gAgEventos = [];
 const G_TIPO_AG = { visita: "Visita", reuniao: "Reunião", ligacao: "Ligação", feira: "Feira", outro: "Outro" };
 const G_MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const gDiaSem = iso => new Date(iso + "T12:00:00Z").getUTCDay();
@@ -321,38 +341,32 @@ function gAgDia(d) {
   const evs = gAgEventos.filter(e => gDiaLocal(e.inicio) <= d && gDiaLocal(e.fim) >= d);
   rhModalAbrir("Compromissos de " + gDia(d), '<div class="g-lista-dia">' + evs.map(e => '<button type="button" class="g-ev g-ev-' + e.tipo + '" onclick="rhModalFechar();gAgendaForm(\'' + e.id + '\')"><b>' + gHora(e.inicio) + '–' + gHora(e.fim) + '</b> ' + esc(e.titulo) + (e.cliente ? '<span>' + esc(e.cliente) + '</span>' : '') + '<span>' + esc(e.nome) + '</span></button>').join("") + '</div>', "Novo neste dia", async () => { setTimeout(() => gAgendaForm(null, d), 50); });
 }
-function gAgPartAdd(v) { if (v && !gAgPart.includes(v)) gAgPart.push(v); gAgChips(); }
-function gAgPartDel(v) { gAgPart = gAgPart.filter(x => x !== v); gAgChips(); }
-function gAgChips() {
-  const e = document.getElementById("g-ag-chips"); if (!e) return;
-  e.innerHTML = gAgPart.map(id => { const p = gBoot.pessoas.find(x => String(x.id) === String(id)); return '<span class="g-chip">' + esc(p ? p.name : id) + '<button type="button" onclick="gAgPartDel(\'' + id + '\')" aria-label="Remover">✕</button></span>'; }).join("");
-}
 async function gAgendaForm(id, dia) {
   const b = await gBase(), e = id ? gAgEventos.find(x => x.id === id) : {}, d = dia || gHoje(), todos = b.areas.includes("gestao_agenda_todos");
-  gAgPart = (e.participantes || []).map(String);
+  gParts.ag = (e.participantes || []).map(String);
   const corpo = gGrid(
     gF("titulo", "Título", gIn("titulo", "text", e.titulo, 'maxlength="120"'), true)
     + gF("cliente", "Cliente", gIn("cliente", "text", e.cliente, 'maxlength="120"')) + gF("tipo", "Tipo", gSel("tipo", gOpts(Object.entries(G_TIPO_AG), e.tipo || "visita")))
     + gF("ini", "Início", gIn("ini", "datetime-local", e.inicio ? gParaInput(e.inicio) : d + "T09:00")) + gF("fim", "Fim (pode ser em outro dia)", gIn("fim", "datetime-local", e.fim ? gParaInput(e.fim) : d + "T10:00"))
     + (todos ? gF("pessoa", "Vendedor", gSel("pessoa", gOpts(b.vendedores.map(p => [p.id, p.name]), e.pessoa_id || gAgVendedor || (b.vendedores.some(p => p.id === b.employeeId) ? b.employeeId : ""), "Escolha…")), true) : "")
     + gF("local", "Local ou link", gIn("local", "text", e.local, 'maxlength="160"'), true)
-    + gF("part", "Participantes", '<div class="g-chips" id="g-ag-chips"></div><select onchange="gAgPartAdd(this.value);this.value=\'\'">' + gPessoasOpts(b, "", "+ adicionar participante") + '</select>', true)
+    + gF("part", "Participantes", gPickHtml("ag"), true)
     + gF("obs", "Observação", gIn("obs", "text", e.obs, 'maxlength="400"'), true)
     + '<div class="g-f full g-nota">Ao salvar, o compromisso vai para o Outlook do vendedor com convite para os participantes.</div>'
     + (id ? '<div class="g-f full">' + gBtn("Cancelar este compromisso", "gAgendaCancelar('" + id + "')", "btn-delete") + '</div>' : ""));
   rhModalAbrir(id ? "Editar compromisso" : "Novo compromisso", corpo, "Salvar", async () => {
-    const r = await gCall("agenda_salvar", { campos: { id, titulo: gV("titulo"), cliente: gV("cliente"), tipo: gV("tipo"), inicio: gParaIso(gV("ini")), fim: gParaIso(gV("fim")), pessoa_id: gV("pessoa") || undefined, local: gV("local"), obs: gV("obs"), participantes: gAgPart } });
+    const r = await gCall("agenda_salvar", { campos: { id, titulo: gV("titulo"), cliente: gV("cliente"), tipo: gV("tipo"), inicio: gParaIso(gV("ini")), fim: gParaIso(gV("fim")), pessoa_id: gV("pessoa") || undefined, local: gV("local"), obs: gV("obs"), participantes: gParts.ag } });
     gRecarregar("agenda");
     if (r.calendar === "failed") setTimeout(() => alert("Compromisso salvo, mas não foi possível enviar ao Outlook agora."), 60);
   });
-  gAgChips();
+  gPickChips("ag");
 }
 function gAgendaCancelar(id) { if (!confirm("Cancelar este compromisso? O evento do Outlook também será apagado.")) return; rhModalFechar(); gAcao("agenda", () => gCall("agenda_cancelar", { id })); }
 
 
 // ───────────── Salas de reunião ─────────────
 const G_SLOTS = ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30"];
-let gSalaDia = "", gSalas = null, gSalaSel = null, gArrasta = false, gSalaConv = [];
+let gSalaDia = "", gSalas = null, gSalaSel = null, gArrasta = false, gSalaAviso = null;
 const gSlotFim = h => G_SLOTS[G_SLOTS.indexOf(h) + 1] || "18:00";
 function gDiasSala() {
   const out = []; let d = gHoje();
@@ -369,20 +383,31 @@ async function gRenderSalas(c) {
   const b = await gBase();
   if (!gSalaDia) gSalaDia = gHoje();
   const r = await gCall("sala_listar", { de: gParaIso(gSalaDia + "T00:00"), ate: gParaIso(gSomaDias(gSalaDia, 1) + "T00:00") });
-  gSalas = r; gSalaSel = null; gSalaConv = [];
+  gSalas = r; gSalaSel = null; gParts.sala = [];
   const dias = gDiasSala().map(d => '<button type="button" class="' + (d === gSalaDia ? "on" : "") + '" onclick="gSalaDiaSet(\'' + d + '\')">' + gDM(d) + '</button>').join("");
   const cards = r.salas.map(s => {
-    const rs = r.reservas.filter(x => x.sala_id === s.id);
     return '<div class="g-sala"><div class="g-sala-h"><h3>' + esc(s.nome) + '</h3>' + (s.capacidade ? gPill("mute", s.capacidade + " lugares") : "") + '</div>'
       + '<div class="g-nota">Clique e arraste nos horários livres para escolher o período.</div>'
       + '<div class="g-slots" data-sala="' + s.id + '">' + G_SLOTS.map(h => '<div class="g-slot' + (gSlotOcupado(s.id, h) ? " busy" : "") + '" data-h="' + h + '" data-sala="' + s.id + '">' + h + '</div>').join("") + '</div>'
-      + (rs.length ? '<div class="g-sala-res">' + rs.map(x => '<div class="g-res"><div><b>' + gHora(x.inicio) + '–' + gHora(x.fim) + '</b> ' + esc(x.titulo) + '<div class="adm-nome">' + esc(x.nome) + '</div></div>' + gBtn("Cancelar", "gSalaCancelar('" + x.id + "')", "btn-delete") + '</div>').join("") + '</div>' : "")
       + '<div class="g-card-b">' + gBtn("Editar sala", "gSalaForm('" + s.id + "')") + '</div></div>';
   }).join("");
-  c.innerHTML = '<div class="admin-card">' + gCabeca("Reserva de sala", gBtn("+ Nova sala", "gSalaForm()", "btn-edit"))
+  c.innerHTML = (gSalaAviso ? '<div class="g-aviso ' + gSalaAviso.cls + '">' + esc(gSalaAviso.t) + '</div>' : '') + '<div class="admin-card">' + gCabeca("Reserva de sala", gBtn("+ Nova sala", "gSalaForm()", "btn-edit"))
     + '<div class="g-dias">' + dias + '<input type="date" id="g-dia-in" value="' + gSalaDia + '" onchange="gSalaDiaSet(this.value)" aria-label="Escolher outro dia"></div>'
     + (cards ? '<div class="g-salas">' + cards + '</div>' : '<div class="rh-vazio">Nenhuma sala cadastrada ainda.</div>')
-    + '<div class="g-conf" id="g-conf"></div></div>';
+    + '<div class="g-conf" id="g-conf"></div></div>'
+    + '<div class="admin-card">' + gCabeca("Reuniões de " + gDia(gSalaDia)) + gSalaLista(r) + '</div>';
+  gSalaAviso = null;
+}
+function gSalaLista(r) {
+  if (!r.reservas.length) return '<div class="rh-vazio">Nenhuma reunião agendada neste dia.</div>';
+  const nomeSala = id => (r.salas.find(x => x.id === id) || {}).nome || "—";
+  return '<div class="g-reunioes">' + r.reservas.map(x => {
+    const ps = (x.participantes || []).map(id => { const p = gBoot.pessoas.find(y => String(y.id) === String(id)); return p ? p.name : null; }).filter(Boolean);
+    return '<div class="g-reuniao"><div class="g-reuniao-h"><span class="g-reuniao-sala">' + esc(nomeSala(x.sala_id)) + '</span><b>' + gHora(x.inicio) + ' – ' + gHora(x.fim) + '</b></div>'
+      + '<div class="g-reuniao-t">' + esc(x.titulo) + '</div>' + (x.descricao ? '<div class="g-reuniao-d">' + esc(x.descricao) + '</div>' : '')
+      + '<div class="adm-nome">Marcada por <b>' + esc(x.nome) + '</b></div>' + (ps.length ? '<div class="g-reuniao-p">' + ps.map(n => '<span class="g-chip">' + esc(n) + '</span>').join('') + '</div>' : '<div class="adm-nome">Sem participantes convidados</div>')
+      + '<div class="g-reuniao-b">' + (x.outlook_status === 'created' ? gPill('ok', 'Convite no Outlook') : gPill('mute', 'Sem convite')) + (x.pessoa_id === gBoot.employeeId || gBoot.gestor ? gBtn('Cancelar', "gSalaCancelar('" + x.id + "')", 'btn-delete') : '') + '</div></div>';
+  }).join('') + '</div>';
 }
 function gSalaDiaSet(d) { if (!d) return; gSalaDia = d; gRecarregar("salas"); }
 function gSelPintar() {
@@ -393,17 +418,12 @@ function gSelPintar() {
   const sala = gSalas.salas.find(x => x.id === gSalaSel.sala), ini = G_SLOTS[a], fim = gSlotFim(G_SLOTS[z]);
   c.innerHTML = '<b>' + esc(sala.nome) + ' · ' + gDia(gSalaDia) + ' · ' + ini + ' às ' + fim + '</b>'
     + gGrid(gF("titulo", "Assunto", gIn("titulo", "text", "", 'maxlength="120" placeholder="Ex.: Reunião de proposta"'), true)
-      + gF("part", "Participantes", '<div class="g-chips" id="g-chips"></div>' + gSel0("g-part-sel"), true))
+      + gF("desc", "Descrição da reunião (vai no convite)", '<textarea id="gf-desc" rows="3" maxlength="2000" placeholder="Pauta, o que vai rolar, link…"></textarea>', true)
+      + gF("part", "Participantes", gPickHtml("sala"), true)
+      + gF("img", "Imagem para anexar (opcional)", '<input id="gf-img" type="file" accept="image/*">', true))
     + '<div class="g-nota">Ao fixar, o convite vai para o seu Outlook e o dos participantes.</div>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-add" onclick="gSalaFixar()">Fixar reserva</button><button type="button" class="btn-edit" onclick="gSelLimpar()">Limpar</button></div><div id="g-msg"></div>';
-  c.classList.add("on"); gChipsPintar();
-}
-function gSel0(id) { const b = gBoot; return '<select id="' + id + '" onchange="gPartAdd(this.value);this.value=\'\'">' + gPessoasOpts(b, "", "+ adicionar participante") + '</select>'; }
-function gPartAdd(v) { if (v && !gSalaConv.includes(v)) gSalaConv.push(v); gChipsPintar(); }
-function gPartDel(v) { gSalaConv = gSalaConv.filter(x => x !== v); gChipsPintar(); }
-function gChipsPintar() {
-  const e = document.getElementById("g-chips"); if (!e) return;
-  e.innerHTML = gSalaConv.map(id => { const p = gBoot.pessoas.find(x => String(x.id) === String(id)); return '<span class="g-chip">' + esc(p ? p.name : id) + '<button type="button" onclick="gPartDel(\'' + id + '\')" aria-label="Remover">✕</button></span>'; }).join("");
+  c.classList.add("on"); gPickChips("sala");
 }
 function gSelLimpar() { gSalaSel = null; gSelPintar(); }
 async function gSalaFixar() {
@@ -411,9 +431,11 @@ async function gSalaFixar() {
   const titulo = gV("titulo").trim(); const m = document.getElementById("g-msg");
   if (titulo.length < 2) { if (m) { m.textContent = "Informe o assunto da reunião."; m.style.display = "block"; } return; }
   try {
-    const r = await gCall("sala_reservar", { sala_id: gSalaSel.sala, titulo, pessoa_id: gBoot.employeeId, participantes: gSalaConv, inicio: gParaIso(gSalaDia + "T" + G_SLOTS[a]), fim: gParaIso(gSalaDia + "T" + gSlotFim(G_SLOTS[z])) });
-    await gRecarregar("salas");
-    setTimeout(() => alert(r.calendar === "created" ? "Reserva fixada e convite enviado pelo Outlook." : "Reserva fixada. Não foi possível enviar o convite do Outlook agora."), 50);
+    const f = document.getElementById("gf-img").files[0];
+    const imagem_b64 = f ? await gFotoB64(f, 1400, 700000) : null;
+    const r = await gCall("sala_reservar", { sala_id: gSalaSel.sala, titulo, descricao: gV("desc"), imagem_b64, pessoa_id: gBoot.employeeId, participantes: gParts.sala, inicio: gParaIso(gSalaDia + "T" + G_SLOTS[a]), fim: gParaIso(gSalaDia + "T" + gSlotFim(G_SLOTS[z])) });
+    gSalaAviso = r.calendar === "created" ? { cls: "ok", t: "Reunião agendada. O convite foi enviado ao seu Outlook e aos participantes. Confira na lista abaixo." } : { cls: "warn", t: "Reunião agendada, mas não foi possível enviar o convite do Outlook agora. A reserva está na lista abaixo." };
+    gRecarregar("salas");
   } catch (e) { if (m) { m.textContent = e.message; m.style.display = "block"; } }
 }
 if (!window.__gSalaDrag) {
@@ -549,3 +571,30 @@ function gDocAbrir(id) { gAbrirArquivo(() => gCall("docs_url", { id })); }
 function gDocValidar(id, validado) { gAcao("docs_cert", () => gCall("docs_validar", { id, validado }), validado ? "Confirmar que o documento foi conferido e está válido?" : null); }
 function gDocCancelar(id) { gAcao("docs_cert", () => gCall("docs_cancelar", { id }), "Excluir este documento da lista?"); }
 
+
+
+// ───────────── Água e energia (MOCKUP: dados de exemplo, ainda sem leitura real) ─────────────
+async function gRenderConsumo(c) {
+  const meses = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+  const agua = [118, 124, 131, 120, 115, 109, 112, 126, 134, 141, 138, 129];
+  const luz = [5420, 5610, 5980, 5730, 5390, 5150, 5260, 5840, 6120, 6480, 6350, 5990];
+  const colunas = (arr, cor, un) => { const mx = Math.max(...arr), mn = Math.min(...arr); return '<div class="g-cols">' + arr.map((v, i) => '<div class="g-col" title="' + meses[i] + ': ' + v.toLocaleString("pt-BR") + ' ' + un + '"><div style="height:' + Math.round(25 + (v - mn) / (mx - mn || 1) * 75) + '%;background:' + cor + '"></div><small>' + meses[i] + '</small></div>').join("") + '</div>'; };
+  const gasta = (rot, n, tot, cor) => '<div class="g-rank"><span>' + esc(rot) + '</span><div class="g-rank-b"><i style="width:' + Math.round(n / tot * 100) + '%;background:' + cor + '"></i></div><b>' + Math.round(n / tot * 100) + '%</b></div>';
+  const topAgua = [["Produção e testes de equipamentos", 46], ["Banheiros e vestiários", 28], ["Copa e limpeza", 14], ["Jardim e lavagem de carros", 12]];
+  const topLuz = [["Ar-condicionado", 38], ["Máquinas e bancadas de teste", 31], ["Iluminação", 14], ["Escritório (computadores)", 11], ["Outros", 6]];
+  const cx = 68;
+  c.innerHTML = '<div class="g-aviso warn">Tela de exemplo. Os números abaixo são fictícios, só para validar o desenho. A leitura real (hidrômetro, medidor de energia ou lançamento da conta) será ligada depois que você aprovar.</div>'
+    + '<div class="g-grid">'
+    + '<div class="g-kpi ok"><span class="g-kpi-n">129 m³</span><span class="g-kpi-t">Água no mês</span><small>−6,5% vs mês anterior</small></div>'
+    + '<div class="g-kpi warn"><span class="g-kpi-n">5.990 kWh</span><span class="g-kpi-t">Energia no mês</span><small>−5,7% vs mês anterior</small></div>'
+    + '<div class="g-kpi"><span class="g-kpi-n">R$ 9.870</span><span class="g-kpi-t">Custo estimado do mês</span><small>água R$ 1.480 · energia R$ 8.390</small></div>'
+    + '<div class="g-kpi"><span class="g-kpi-n">' + cx + '%</span><span class="g-kpi-t">Caixa d\'água</span><small>≈ 6.800 L de 10.000 L</small></div></div>'
+    + '<div class="g-grid g-2">'
+    + '<div class="admin-card">' + gCabeca("Consumo de água por mês (m³)") + colunas(agua, "#4f8ef7", "m³") + '</div>'
+    + '<div class="admin-card">' + gCabeca("Consumo de energia por mês (kWh)") + colunas(luz, "#f0a43a", "kWh") + '</div></div>'
+    + '<div class="g-grid g-2">'
+    + '<div class="admin-card">' + gCabeca("O que mais gasta água") + '<div style="padding:8px 16px 14px">' + topAgua.map((x, i) => gasta(x[0], x[1], 100, ["#4f8ef7", "#6aa5fa", "#93bdfb", "#bcd6fc"][i])).join("") + '</div></div>'
+    + '<div class="admin-card">' + gCabeca("O que mais gasta energia") + '<div style="padding:8px 16px 14px">' + topLuz.map((x, i) => gasta(x[0], x[1], 100, ["#e8892b", "#f0a43a", "#f4bb6a", "#f8d193", "#fbe3bd"][i])).join("") + '</div></div></div>'
+    + '<div class="admin-card">' + gCabeca("Nível da caixa d\'água (últimos 7 dias)") + '<div class="g-cols" style="height:110px">' + [82, 74, 61, 90, 77, 70, cx].map((v, i) => '<div class="g-col" style="max-width:48px"><div style="height:' + v + '%;background:' + (v < 65 ? "#d95c4a" : "#4f8ef7") + '"></div><small>' + ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Hoje"][i] + '</small></div>').join("") + '</div>'
+    + '<div class="adm-nome" style="padding:0 16px 14px">Alerta previsto: abaixo de 30% (caixa) ou consumo 15% acima da média dos últimos 3 meses.</div></div>';
+}

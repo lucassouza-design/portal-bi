@@ -90,21 +90,33 @@ async function graphToken(): Promise<string | null> {
   if (!r.ok) return null;
   return (await r.json()).access_token ?? null;
 }
-async function criarConvite(organizador: string, titulo: string, sala: string, ini: string, fim: string, convidados: { email: string; nome: string }[], corpo?: string): Promise<{ status: "created" | "failed" | "skipped"; id?: string }> {
+const escHtml = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// Horário de Brasília (UTC-3, sem horário de verão) para o Outlook mostrar a hora certa e o fuso "Brasília"
+const brt = (iso: string) => new Date(new Date(iso).getTime() - 3 * 3600_000).toISOString().slice(0, 19);
+async function criarConvite(organizador: string, titulo: string, sala: string, ini: string, fim: string, convidados: { email: string; nome: string }[], corpoHtml?: string, anexo?: { nome: string; b64: string }): Promise<{ status: "created" | "failed" | "skipped"; id?: string }> {
   try {
     const tk = await graphToken(); if (!tk || !organizador.includes("@")) return { status: "skipped" };
     const r = await fetch("https://graph.microsoft.com/v1.0/users/" + encodeURIComponent(organizador) + "/events", {
       method: "POST", headers: { Authorization: "Bearer " + tk, "Content-Type": "application/json" },
       body: JSON.stringify({
         subject: titulo, location: { displayName: sala },
-        body: { contentType: "text", content: corpo ?? ("Reunião na " + sala + ". Reserva feita pelo Portal BI MCPack.") },
-        start: { dateTime: ini.slice(0, 19), timeZone: "UTC" }, end: { dateTime: fim.slice(0, 19), timeZone: "UTC" },
+        body: { contentType: "html", content: corpoHtml ?? ("<p>Reunião na " + escHtml(sala) + ". Reserva feita pelo Portal BI MCPack.</p>") },
+        start: { dateTime: brt(ini), timeZone: "E. South America Standard Time" }, end: { dateTime: brt(fim), timeZone: "E. South America Standard Time" },
         attendees: convidados.map((x) => ({ emailAddress: { address: x.email, name: x.nome }, type: "required" })),
         isReminderOn: true, reminderMinutesBeforeStart: 15, showAs: "busy",
       }),
     });
     if (!r.ok) { console.error("graph create", r.status, await r.text()); return { status: "failed" }; }
-    const j = await r.json(); return j.id ? { status: "created", id: j.id } : { status: "failed" };
+    const j = await r.json();
+    if (!j.id) return { status: "failed" };
+    if (anexo) {
+      const a = await fetch("https://graph.microsoft.com/v1.0/users/" + encodeURIComponent(organizador) + "/events/" + encodeURIComponent(j.id) + "/attachments", {
+        method: "POST", headers: { Authorization: "Bearer " + tk, "Content-Type": "application/json" },
+        body: JSON.stringify({ "@odata.type": "#microsoft.graph.fileAttachment", name: anexo.nome, contentType: "image/jpeg", contentBytes: anexo.b64 }),
+      });
+      if (!a.ok) console.error("graph attach", a.status, await a.text());
+    }
+    return { status: "created", id: j.id };
   } catch { return { status: "failed" }; }
 }
 async function apagarConvite(organizador: string, id: string): Promise<boolean> {
@@ -427,7 +439,7 @@ Deno.serve(async (req) => {
           const org = await emailDe(pessoa);
           const convidados = (await Promise.all(parts.map(emailDe))).filter((x): x is { email: string; nome: string } => !!x);
           if (org) {
-            const corpo = [row.cliente ? "Cliente: " + row.cliente : "", row.local ? "Local: " + row.local : "", row.obs ?? "", "Agenda comercial · Portal BI MCPack"].filter(Boolean).join("\n");
+            const corpo = [row.cliente ? "<p><b>Cliente:</b> " + escHtml(row.cliente) + "</p>" : "", row.local ? "<p><b>Local:</b> " + escHtml(row.local) + "</p>" : "", row.obs ? "<p>" + escHtml(row.obs).replace(/\n/g, "<br>") + "</p>" : "", "<p style=\"color:#667\">Agenda comercial · Portal BI MCPack</p>"].filter(Boolean).join("");
             const ev = await criarConvite(org.email, titulo + (row.cliente ? " · " + row.cliente : ""), row.local ?? "", ini, fim, convidados, corpo);
             calendar = ev.status;
             await supabase.from("gestao_agenda_eventos").update({ outlook_status: ev.status, outlook_event_id: ev.id ?? null }).eq("id", id);
@@ -483,11 +495,19 @@ Deno.serve(async (req) => {
         const ini = instante(b.inicio, "Início"), fim = instante(b.fim, "Fim");
         if (fim <= ini) throw new Erro("O fim precisa ser depois do início.");
         const parts = [...new Set((Array.isArray(b.participantes) ? b.participantes : []).map((x: unknown) => inteiro(x, "Participante")))].filter((x) => x !== pessoa).slice(0, 30) as number[];
+        const descricao = orNull(b.descricao, 2000);
+        let anexo: { nome: string; b64: string } | undefined;
+        if (b.imagem_b64) {
+          let bytes: Uint8Array;
+          try { bytes = Uint8Array.from(atob(String(b.imagem_b64)), (x) => x.charCodeAt(0)); } catch { throw new Erro("Imagem inválida."); }
+          if (bytes.length < 200 || bytes.length > 800_000 || bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new Erro("Envie uma imagem JPEG de até 800 KB.");
+          anexo = { nome: "anexo-reuniao.jpg", b64: String(b.imagem_b64) };
+        }
         const { data: s } = await supabase.from("gestao_salas").select("id, nome").eq("id", String(b.sala_id)).eq("ativo", true).maybeSingle();
         if (!s) throw new Erro("Sala não encontrada.", 404);
         const { data: choque } = await supabase.from("gestao_sala_reservas").select("id").eq("sala_id", s.id).eq("cancelada", false).lt("inicio", fim).gt("fim", ini).limit(1);
         if (choque && choque.length) throw new Erro("Esta sala já está reservada nesse horário.", 409);
-        const { data: n, error } = await supabase.from("gestao_sala_reservas").insert({ sala_id: s.id, pessoa_id: pessoa, titulo, inicio: ini, fim, criado_por: c.username, participantes: parts }).select("id").single();
+        const { data: n, error } = await supabase.from("gestao_sala_reservas").insert({ sala_id: s.id, pessoa_id: pessoa, titulo, descricao, inicio: ini, fim, criado_por: c.username, participantes: parts }).select("id").single();
         if (error) throw new Erro(error.message, 500);
         await audit("reservar_sala", "sala", n.id);
         // Convite do Outlook (depois da reserva confirmada)
@@ -496,7 +516,9 @@ Deno.serve(async (req) => {
           const org = await emailDe(pessoa);
           const convidados = (await Promise.all(parts.map(emailDe))).filter((x): x is { email: string; nome: string } => !!x);
           if (org) {
-            const ev = await criarConvite(org.email, titulo, s.nome, ini, fim, convidados);
+            const corpoHtml = "<p><b>Sala:</b> " + escHtml(s.nome) + "</p>" + (descricao ? "<p>" + escHtml(descricao).replace(/\n/g, "<br>") + "</p>" : "")
+              + (convidados.length ? "<p><b>Participantes:</b> " + convidados.map((x) => escHtml(x.nome)).join(", ") + "</p>" : "") + "<p style=\"color:#667\">Reserva feita pelo Portal BI MCPack.</p>";
+            const ev = await criarConvite(org.email, titulo, s.nome, ini, fim, convidados, corpoHtml, anexo);
             calendar = ev.status;
             await supabase.from("gestao_sala_reservas").update({ outlook_status: ev.status, outlook_event_id: ev.id ?? null }).eq("id", n.id);
           }
