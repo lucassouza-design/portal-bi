@@ -30,6 +30,10 @@ html,body{height:100%}body{overflow-x:hidden}
 .tile{text-align:center}.tile small,.tile strong{display:block}
 #instCard{text-align:center}#instCard h2{margin:0 0 8px}#instCard p{max-width:34ch;margin:6px auto}
 #instCard button{display:block;margin:14px auto 10px;min-width:210px}
+#instCard p.inl{max-width:none;text-align:center;margin:8px 0}
+#instCard button#install{background:#144387;color:#fff;border-color:#144387;font-weight:600}
+.k + .big,.k + .mut{margin-top:10px}
+#hojeK{margin-bottom:2px}
 </style></head><body><main>
 <div class="scr on" id="home"><header><div class="brand-logos"><img class="mcpack-logo" src="./Logo%20-%20Vertical.png" alt="Equipamentos MCPack"><img class="terapias-logo" src="./logo-maos-abertas-terapias.jpeg" alt="Mãos Abertas Terapias"></div><div><h1>Bem-Estar MCPack</h1><p>Programa de qualidade de vida MCPack</p></div></header>
 <section class="card" aria-live="polite"><div class="k" id="hojeK">Hoje</div><p class="big off" id="hojeSt">Consultando agenda…</p><p class="mut" id="hojeNota"></p></section>
@@ -37,7 +41,7 @@ html,body{height:100%}body{overflow-x:hidden}
 <div class="row2"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></div><div><b>Próximo agendamento</b><span id="proxAg">—</span></div></div>
 <div class="row2"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div><b>Próxima liberação da lista</b><span id="proxLib">—</span></div></div>
 <div class="btns"><button id="ver" class="pri" type="button">Ver agenda</button><button id="refresh" type="button">Atualizar</button></div>
-<section class="card" id="instCard" style="margin-top:14px"><h2>Instalar no celular</h2><p>Android: no Chrome, abra o menu e escolha Instalar aplicativo ou Adicionar à tela inicial. iPhone: no Safari, toque em Compartilhar e Adicionar à Tela de Início.</p><button id="install" hidden>Instalar aplicativo</button><p>Use somente o link privado enviado pela MCPack.</p></section>
+<section class="card" id="instCard" style="margin-top:14px"><h2>Instalar no celular</h2><p class="inl">🤖 <b>Android:</b> no Chrome, abra o menu e escolha Instalar aplicativo ou Adicionar à tela inicial.</p><p class="inl">🍎 <b>iPhone:</b> no Safari, toque em Compartilhar e Adicionar à Tela de Início.</p><button id="install" class="pri" hidden>Instalar aplicativo</button><p>Use somente o link privado enviado pela MCPack.</p></section>
 <footer>Bem-Estar MCPack · Somente consulta</footer></div>
 <div class="scr" id="ag"><div class="bar"><button id="voltar" type="button" aria-label="Voltar">‹</button><b>Agenda de atendimentos</b></div>
 <span class="chip" id="chip">—</span>
