@@ -1,6 +1,6 @@
 // Service worker do app: guarda só o "casco" (HTML, logos, ícones). Dados vêm sempre da rede.
-const V = "mcpack-app-v2";
-const CASCO = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "../logo_mcpack_horizontal_branco.png", "../simbolo_mcpack_branco.png"];
+const V = "mcpack-app-v3";
+const CASCO = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./badge-96.png", "../logo_mcpack_horizontal_branco.png", "../simbolo_mcpack_branco.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(CASCO)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
@@ -12,7 +12,7 @@ self.addEventListener("fetch", e => {
 self.addEventListener("push", e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (_) {}
   e.waitUntil(self.registration.showNotification(d.title || "MCPack", {
-    body: d.body || "", tag: d.tag || "mcpack", icon: "./icon-192.png", badge: "./icon-192.png", data: { url: d.url || "./" }
+    body: d.body || "", tag: d.tag || "mcpack", icon: "./icon-192.png", badge: "./badge-96.png", data: { url: d.url || "./" }
   }));
 });
 self.addEventListener("notificationclick", e => {
