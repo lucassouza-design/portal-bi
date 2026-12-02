@@ -312,6 +312,9 @@ const G_TIPO_AG = { visita: "Visita", reuniao: "Reunião", ligacao: "Ligação",
 const G_MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const gDiaSem = iso => new Date(iso + "T12:00:00Z").getUTCDay();
 const gDiaLocal = iso => gParaInput(iso).slice(0, 10);
+const G_VCORES = ["#2f66bd", "#1a7f3c", "#c2410c", "#7a3db5", "#0e7490", "#b91c1c", "#a16207", "#be185d", "#4d7c0f", "#475569", "#0f766e", "#9333ea"];
+const gVCor = id => { const l = ((gBoot && gBoot.vendedores) || []).map(p => p.id); const i = l.indexOf(id); return G_VCORES[(i < 0 ? Math.abs(Number(id) || 0) : i) % G_VCORES.length]; };
+const gPrimeiroNome = n => String(n || "").trim().split(/\s+/)[0] || "—";
 async function gRenderAgenda(c) {
   const b = await gBase();
   if (!gAgMes) gAgMes = gHoje().slice(0, 7) + "-01";
@@ -323,15 +326,21 @@ async function gRenderAgenda(c) {
   const evDia = d => gAgEventos.filter(e => gDiaLocal(e.inicio) <= d && gDiaLocal(e.fim) >= d);
   const celula = d => {
     const evs = evDia(d), fora = d.slice(0, 7) !== mesAtual;
-    const chips = evs.slice(0, 3).map(e => { const cont = gDiaLocal(e.inicio) < d; return '<button type="button" class="g-ev g-ev-' + e.tipo + '" onclick="event.stopPropagation();gAgendaForm(\'' + e.id + '\')" title="' + esc(e.titulo) + '">' + (cont ? "↳ " : "<b>" + gHora(e.inicio) + "</b> ") + esc(e.titulo) + (r.todos ? '<span>' + esc(e.nome) + '</span>' : '') + '</button>'; }).join("");
+    const chips = evs.slice(0, 3).map(e => { const cont = gDiaLocal(e.inicio) < d; return '<button type="button" class="g-ev g-ev-v" style="--vc:' + gVCor(e.pessoa_id) + '" onclick="event.stopPropagation();gAgendaForm(\'' + e.id + '\')" title="' + esc(e.nome + " · " + (G_TIPO_AG[e.tipo] || "") + " · " + e.titulo) + '">' + (cont ? "↳ " : "<b>" + gHora(e.inicio) + "</b> ") + '<em>' + esc(gPrimeiroNome(e.nome)) + '</em> ' + esc(e.titulo) + '</button>'; }).join("");
     return '<div class="g-mdia' + (fora ? " fora" : "") + (d === hoje ? " hoje" : "") + '" onclick="gAgendaForm(null,\'' + d + '\')"><div class="g-mdia-n">' + Number(d.slice(8)) + '</div>' + chips + (evs.length > 3 ? '<button type="button" class="g-mais" onclick="event.stopPropagation();gAgDia(\'' + d + '\')">+' + (evs.length - 3) + ' mais</button>' : "") + '</div>';
   };
   const [ano, mes] = primeiro.split("-").map(Number);
-  c.innerHTML = '<div class="admin-card">' + gCabeca("Agenda comercial", '<span class="rhx-seg"><button type="button" onclick="gAgNav(-1)" aria-label="Mês anterior">‹</button><button type="button" onclick="gAgNav(0)">Hoje</button><button type="button" onclick="gAgNav(1)" aria-label="Próximo mês">›</button></span>'
+  const ve = (r.todos && !gAgVendedor ? b.vendedores : b.vendedores.filter(p => String(p.id) === String(gAgVendedor || b.employeeId)));
+  const legenda = '<div class="g-leg-ag"><b>Legenda:</b> ' + ve.map(p => '<span class="g-leg-i"><i style="background:' + gVCor(p.id) + '"></i>' + esc(p.name) + '</span>').join("") + '</div>';
+  const fut = await gCall("agenda_listar", { de: gParaIso(hoje + "T00:00"), ate: gParaIso(gSomaDias(hoje, 400) + "T00:00"), pessoa_id: gAgVendedor || undefined });
+  const prox = fut.eventos.slice().sort((x, y) => new Date(x.inicio) - new Date(y.inicio));
+  const proxHtml = '<div class="admin-card">' + gCabeca("Próximos compromissos", '<span class="g-nota">' + prox.length + ' nos próximos 13 meses</span>') + (prox.length ? '<div class="g-prox">' + prox.map(e => '<button type="button" class="g-ev g-ev-v" style="--vc:' + gVCor(e.pessoa_id) + '" onclick="gAgendaForm(\'' + e.id + '\')"><b>' + gDM(gDiaLocal(e.inicio)) + ' · ' + gHora(e.inicio) + '–' + gHora(e.fim) + '</b> <em>' + esc(e.nome) + '</em> · ' + esc(G_TIPO_AG[e.tipo] || "") + ' · ' + esc(e.titulo) + (e.cliente ? ' · ' + esc(e.cliente) : '') + (e.local ? '<span>' + esc(e.local) + '</span>' : '') + '</button>').join("") + '</div>' : '<div class="rh-vazio">Nenhum compromisso futuro.</div>') + '</div>';
+  c.innerHTML = '<div class="admin-card">' + gCabeca("Agenda comercial", '<span class="rhx-seg"><button type="button" onclick="gAgNav(-1)" aria-label="Mês anterior">‹</button><button type="button" onclick="gAgNav(0)">Hoje</button><button type="button" onclick="gAgNav(1)" aria-label="Próximo mês">›</button></span><input type="month" class="adm-sel" value="' + mesAtual + '" onchange="gAgIr(this.value)" aria-label="Ir para o mês">'
     + (r.todos ? '<select class="adm-sel" aria-label="Vendedor" onchange="gAgVendedor=this.value;gRecarregar(\'agenda\')">' + gOpts(b.vendedores.map(p => [p.id, p.name]), gAgVendedor, "Todos os vendedores") + '</select>' : "") + gBtn("+ Novo compromisso", "gAgendaForm()", "btn-add"))
     + '<p class="g-nota"><b class="g-mes-t">' + G_MESES[mes - 1] + " de " + ano + '</b> · ' + (r.todos ? "Visão gestor: todos os vendedores. Clique num dia para lançar." : "Você vê a sua agenda. Clique num dia para lançar um compromisso.") + ' Os compromissos também vão para o Outlook.</p>'
-    + '<div class="g-mes"><div class="g-mes-h">' + ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(n => '<div>' + n + '</div>').join("") + '</div><div class="g-mes-g">' + dias.map(celula).join("") + '</div></div></div>';
+    + legenda + '<div class="g-mes"><div class="g-mes-h">' + ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(n => '<div>' + n + '</div>').join("") + '</div><div class="g-mes-g">' + dias.map(celula).join("") + '</div></div></div>' + proxHtml;
 }
+function gAgIr(v) { if (!v) return; gAgMes = v + "-01"; gRecarregar("agenda"); }
 function gAgNav(n) {
   const [a, m] = (gAgMes || gHoje().slice(0, 7) + "-01").split("-").map(Number);
   gAgMes = n === 0 ? gHoje().slice(0, 7) + "-01" : new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 10);
@@ -382,12 +391,17 @@ function gSlotOcupado(sala, h) {
   return gSalas.reservas.some(r => r.sala_id === sala && new Date(r.inicio).getTime() < fim && new Date(r.fim).getTime() > ini);
 }
 let gSalaEsc = null;
-function gSalaEscolher(id) { gSalaEsc = id; gSalaSel = null; gRecarregar("salas"); }
+let gSalaC = null;
+function gSalaEscolher(id) { gSalaEsc = id; gSalaSel = null; gParts.sala = []; if (gSalas && gSalaC && gSalaC.isConnected) gSalaDesenhar(gSalaC); else gRecarregar("salas"); }
 async function gRenderSalas(c) {
   const b = await gBase();
   if (!gSalaDia) gSalaDia = gHoje();
   const r = await gCall("sala_listar", { de: gParaIso(gSalaDia + "T00:00"), ate: gParaIso(gSomaDias(gSalaDia, 1) + "T00:00") });
-  gSalas = r; gSalaSel = null; gParts.sala = [];
+  gSalas = r; gSalaSel = null; gParts.sala = []; gSalaC = c;
+  gSalaDesenhar(c);
+}
+function gSalaDesenhar(c) {
+  const r = gSalas;
   if (gSalaEsc && !r.salas.find(x => x.id === gSalaEsc)) gSalaEsc = null;
   const s = gSalaEsc ? r.salas.find(x => x.id === gSalaEsc) : null;
   const tiles = r.salas.map(x => '<button type="button" class="rhx-tpl' + (x.id === gSalaEsc ? " on" : "") + '" aria-pressed="' + (x.id === gSalaEsc) + '" onclick="gSalaEscolher(\'' + x.id + '\')"><b>' + esc(x.nome) + '</b><small>' + (x.online ? "Online · link do Teams" : (x.capacidade ? x.capacidade + " lugares" : "Presencial")) + '</small></button>').join("");
