@@ -1397,7 +1397,7 @@ async function rhTrocarMinhaFoto(inp) {
     rhFoto = r.foto_url;
     aplicarFoto(document.getElementById("user-avatar"), rhFoto);
     aplicarFoto(document.getElementById("rh-avatar-lg"), rhFoto);
-    msg.textContent = r.odoo === "ok" ? "Foto atualizada no portal e no Odoo." : "Foto atualizada no portal. Não foi possível gravar no Odoo agora (" + r.odoo + ").";
+    msg.textContent = "Foto atualizada.";
   } catch (e) { msg.textContent = e.message; }
   inp.value = "";
 }
@@ -1597,7 +1597,7 @@ function rhModalEditar(ligar) {
     f("rhe-tel", "Telefone de trabalho", d.telefone_trabalho) + f("rhe-cel", "Celular", d.celular) +
     f("rhe-cargo", "Cargo", d.job_title || d.cargo_oficial) + f("rhe-mat", "Matrícula", d.matricula) +
     f("rhe-aniv", "Aniversário (dd/mm)", d.aniversario, "ex.: 25/11") + f("rhe-adm", "Data de admissão", d.data_admissao, "", "date") +
-    '<p style="font-size:12px;color:var(--muted)">Nome, e-mail, telefone, celular, cargo e matrícula são gravados no Odoo. Aniversário e admissão ficam só no portal. Departamento e gestor ainda se alteram no Odoo.</p></div>',
+    '<p style="font-size:12px;color:var(--muted)">As alterações ficam só no portal, sem ligação com o Odoo.</p></div>',
     "Salvar", async () => {
       const v = id => document.getElementById(id).value.trim(), liga = document.getElementById("rhe-ativo").checked;
       let dt = null;
@@ -1624,7 +1624,7 @@ function rhModalSituacao() {
   const era = rhPessoaAtual.eraAtivo, liga = document.getElementById("rhe-ativo").checked;
   document.getElementById("rhe-ativo-t").textContent = liga ? "Funcionário ativo" : "Funcionário inativo";
   document.getElementById("rhe-saida").style.display = !liga ? "block" : "none";
-  document.getElementById("rhe-saida-nota").textContent = era ? "Ao salvar, o funcionário é arquivado no Odoo e o acesso ao portal é cortado. Histórico e documentos são mantidos." : "Funcionário já desligado. Para mudar a data ou o motivo, reative e desligue de novo.";
+  document.getElementById("rhe-saida-nota").textContent = era ? "Ao salvar, o funcionário é inativado e o acesso ao portal é cortado. Histórico e documentos são mantidos." : "Funcionário já desligado. Para mudar a data ou o motivo, reative e desligue de novo.";
 }
 async function rhTrocarFotoCard(inp) {
   const msg = document.getElementById("rh-foto-msg"), p = rhPessoaAtual;
@@ -1633,7 +1633,7 @@ async function rhTrocarFotoCard(inp) {
     const r = await rhEnviarFoto(inp.files[0], p.id);
     p.dados.foto_url = r.foto_url;
     aplicarFoto(document.getElementById("rh-avatar-lg"), r.foto_url);
-    msg.textContent = r.odoo === "ok" ? "Foto atualizada no portal e no Odoo." : "Foto atualizada no portal. Não foi possível gravar no Odoo agora (" + r.odoo + ").";
+    msg.textContent = "Foto atualizada.";
   } catch (e) { msg.textContent = e.message; }
   inp.value = "";
 }
