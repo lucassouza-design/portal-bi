@@ -15,7 +15,14 @@ App mobile instalável do Portal MCPack, no mesmo formato do Bem-Estar da Renata
 | Serviços | `massagem-api` (`status`, `book`, `cancel`, `decline`) | Massagem nativa. Cada dashboard liberado ao usuário (`paginas` do login) vira um cartão e abre em tela cheia (iframe, como no portal). Serviço novo = cartão novo, sem aba nova. |
 | Perfil | `avisos-api` (`apelido_salvar`) | Apelido, tema claro/escuro, idioma PT/ES/EN (também no login) e sair. |
 
-Não tem: notificação push (fica para a v2), tela de ausências/férias do colaborador (hoje só o RH vê, via `ausencia_*`).
+Não tem: tela de ausências/férias do colaborador (hoje só o RH vê, via `ausencia_*`).
+
+## Avisos push da massagem
+- **Quem recebe:** 1º aviso ("Sua vez de agendar a massagem") para os prioritários (presentes na reunião de segunda) assim que a lista abre. 2º aviso ("Horários de massagem liberados") para todos os usuários ativos quando passam os 30 min de prioridade **ou** todos os prioritários já responderam; quem já reservou ou recusou não recebe o 2º. Tocar na notificação abre `#massagem`.
+- **Ativar:** botão "Ativar avisos" na tela da Massagem e no Perfil (cada aparelho se inscreve). iPhone: só com o app instalado na Tela de Início e iOS 16.4+.
+- **Backend:** Edge Function `push-api` (`chave`, `inscrever`, `cancelar`, `status`, `teste` só admin, `disparar` só service role), tabelas `portal_push_inscricoes` e `massagem_push_envios` (migration `20261202_portal_push.sql`), cron `massagem-push-disparar` (segundas, a cada minuto das 9h às 14h BRT, `* 12-17 * * 1` UTC) que envia cada etapa uma única vez por semana.
+- **Secrets:** `VAPID_PUBLIC`, `VAPID_PRIVATE`, `VAPID_SUBJECT` na Edge Function.
+- **Rollback:** `select cron.unschedule('massagem-push-disparar');` e arquivar a função; o app esconde o cartão se `chave` falhar.
 
 ## Arquivos
 `app/index.html` (app inteiro), `manifest.webmanifest`, `sw.js` (cache só do casco; dados sempre da rede), ícones PNG (símbolo MCPack branco sobre #144387; gerados de `simbolo_mcpack_branco.png`). Logo vem de `../logo_mcpack_horizontal_branco.png`.
