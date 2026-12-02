@@ -420,12 +420,10 @@ Deno.serve(async (req) => {
         const parts = [...new Set((Array.isArray(cp.participantes) ? cp.participantes : []).map((x: unknown) => inteiro(x, "Participante")))].filter((x) => x !== pessoa).slice(0, 30) as number[];
         const row = { pessoa_id: pessoa, titulo, cliente: orNull(cp.cliente, 120), tipo, inicio: ini, fim, local: orNull(cp.local, 160), obs: orNull(cp.obs, 400), participantes: parts };
         let id: string;
-        let antigo: { pessoa_id: number; outlook_event_id: string | null } | null = null;
         if (cp.id) {
           const { data: ex } = await supabase.from("gestao_agenda_eventos").select("pessoa_id, outlook_event_id").eq("id", String(cp.id)).eq("cancelado", false).maybeSingle();
           if (!ex) throw new Erro("Compromisso não encontrado.", 404);
           if (!todos && ex.pessoa_id !== c.employeeId) throw new Erro("Sem permissão", 403);
-          antigo = ex as any;
           const { error } = await supabase.from("gestao_agenda_eventos").update(row).eq("id", String(cp.id)); if (error) throw new Erro(error.message, 500);
           id = String(cp.id);
         } else {
@@ -433,19 +431,8 @@ Deno.serve(async (req) => {
           if (error) throw new Erro(error.message, 500);
           id = n.id;
         }
-        // Outlook do dono do compromisso (best-effort): troca o evento antigo pelo novo
-        let calendar = "skipped";
-        try {
-          if (antigo?.outlook_event_id) { const o = await emailDe(antigo.pessoa_id); if (o) await apagarConvite(o.email, antigo.outlook_event_id); }
-          const org = await emailDe(pessoa);
-          const convidados = (await Promise.all(parts.map(emailDe))).filter((x): x is { email: string; nome: string } => !!x);
-          if (org) {
-            const corpo = [row.cliente ? "<p><b>Cliente:</b> " + escHtml(row.cliente) + "</p>" : "", row.local ? "<p><b>Local:</b> " + escHtml(row.local) + "</p>" : "", row.obs ? "<p>" + escHtml(row.obs).replace(/\n/g, "<br>") + "</p>" : "", "<p style=\"color:#667\">Agenda comercial · Portal BI MCPack</p>"].filter(Boolean).join("");
-            const ev = await criarConvite(org.email, titulo + (row.cliente ? " · " + row.cliente : ""), row.local ?? "", ini, fim, convidados, corpo);
-            calendar = ev.status;
-            await supabase.from("gestao_agenda_eventos").update({ outlook_status: ev.status, outlook_event_id: ev.id ?? null }).eq("id", id);
-          }
-        } catch { calendar = "failed"; }
+        // Agenda comercial é interna: não vai para o Outlook.
+        const calendar = "none";
         return ok({ calendar }, H);
       }
       case "agenda_cancelar": {
