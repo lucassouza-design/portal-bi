@@ -173,7 +173,18 @@ Deno.serve(async (req) => {
         if (!areas.length) throw new Erro("Sem permissão", 403);
         const { data: ps } = await supabase.from("odoo_hr_employee").select("id, name, department_name").eq("active", true).order("name");
         const pessoas = (ps ?? []).map((x: any) => ({ id: x.id, name: x.name, dep: x.department_name }));
-        return ok({ areas, gestor, employeeId: c.employeeId, pessoas, vendedores: pessoas.filter((x: any) => x.dep === "Sales") }, H);
+        const { data: pf } = await supabase.from("gestao_preferencias").select("aba, visao").eq("username", c.username);
+        const prefs: Record<string, number> = {};
+        (pf ?? []).forEach((x: any) => { prefs[x.aba] = x.visao; });
+        return ok({ areas, gestor, employeeId: c.employeeId, pessoas, vendedores: pessoas.filter((x: any) => x.dep === "Sales"), prefs }, H);
+      }
+      case "pref_salvar": {
+        const abas = ["adm", "viagens", "carros", "agenda", "salas", "ponto", "humor", "docs_cert", "consumo"];
+        const visao = Number(b.visao);
+        if (!abas.includes(b.aba) || ![0, 1, 2].includes(visao)) throw new Erro("Preferência inválida.");
+        const { error } = await supabase.from("gestao_preferencias").upsert({ username: c.username, aba: b.aba, visao, atualizado_em: new Date().toISOString() });
+        if (error) throw new Erro(error.message, 500);
+        return ok({}, H);
       }
 
       // ── viagens ──
