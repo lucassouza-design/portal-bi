@@ -374,6 +374,7 @@ function gDiasSala() {
   if (gSalaDia && !out.includes(gSalaDia)) out.unshift(gSalaDia);
   return out;
 }
+const gSlotPassado = h => new Date(gParaIso(gSalaDia + "T" + gSlotFim(h))).getTime() <= Date.now();
 function gSlotOcupado(sala, h) {
   const ini = new Date(gParaIso(gSalaDia + "T" + h)).getTime(), fim = new Date(gParaIso(gSalaDia + "T" + gSlotFim(h))).getTime();
   if (fim <= Date.now()) return true;
@@ -388,7 +389,7 @@ async function gRenderSalas(c) {
   const cards = r.salas.map(s => {
     return '<div class="g-sala"><div class="g-sala-h"><h3>' + esc(s.nome) + '</h3>' + (s.capacidade ? gPill("mute", s.capacidade + " lugares") : "") + '</div>'
       + '<div class="g-nota">Clique e arraste nos horários livres para escolher o período.</div>'
-      + '<div class="g-slots" data-sala="' + s.id + '">' + G_SLOTS.map(h => '<div class="g-slot' + (gSlotOcupado(s.id, h) ? " busy" : "") + '" data-h="' + h + '" data-sala="' + s.id + '">' + h + '</div>').join("") + '</div>'
+      + '<div class="g-slots" data-sala="' + s.id + '">' + (G_SLOTS.filter(h => !gSlotPassado(h)).map(h => '<div class="g-slot' + (gSlotOcupado(s.id, h) ? " busy" : "") + '" data-h="' + h + '" data-sala="' + s.id + '">' + h + '</div>').join("") || '<div class="adm-nome" style="grid-column:1/-1;padding:10px">Sem horários livres neste dia.</div>') + '</div>'
       + '<div class="g-card-b">' + gBtn("Editar sala", "gSalaForm('" + s.id + "')") + '</div></div>';
   }).join("");
   c.innerHTML = (gSalaAviso ? '<div class="g-aviso ' + gSalaAviso.cls + '">' + esc(gSalaAviso.t) + '</div>' : '') + '<div class="admin-card">' + gCabeca("Reserva de sala", gBtn("+ Nova sala", "gSalaForm()", "btn-edit"))
