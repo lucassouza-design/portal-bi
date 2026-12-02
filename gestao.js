@@ -38,6 +38,21 @@ const gBtn = (txt, fn, cls) => '<button type="button" class="' + (cls || "btn-ed
 const gKpi = (n, t) => '<div class="rhx-kpi"><b>' + n + '</b><small>' + esc(t) + '</small></div>';
 const gPill = (cls, t) => '<span class="g-pill ' + cls + '">' + esc(t) + '</span>';
 const gTab = (cols, linhas, vazio) => linhas.length ? '<div class="table-scroll"><table class="admin-table"><thead><tr>' + cols.map(c => '<th>' + c + '</th>').join("") + '</tr></thead><tbody>' + linhas.join("") + '</tbody></table></div>' : '<div class="rh-vazio">' + esc(vazio) + '</div>';
+// ── Visualizações A/B/C por aba: a escolha fica salva por usuário (banco + navegador) ──
+const G_VIS_PADRAO = { adm: 0, viagens: 2, carros: 0, agenda: 0, salas: 0, ponto: 1, humor: 2, docs_cert: 0, consumo: 0 };
+const gRedraw = {};
+const gVisChave = k => "g_vis_" + ((gBoot && gBoot.employeeId) || "u") + "_" + k;
+function gVisPref(key) {
+  try { const p = (gBoot && gBoot.prefs) || {}; if (p[key] != null) return Number(p[key]); const l = localStorage.getItem(gVisChave(key)); if (l != null) return Number(l); } catch (e) { /* sem armazenamento */ }
+  return G_VIS_PADRAO[key] || 0;
+}
+function gVisSet(key, i) {
+  try { localStorage.setItem(gVisChave(key), String(i)); } catch (e) { /* ignora */ }
+  if (gBoot) { gBoot.prefs = gBoot.prefs || {}; gBoot.prefs[key] = i; }
+  gCall("pref_salvar", { aba: key, visao: i }).catch(() => {});
+  if (gRedraw[key]) gRedraw[key](); else gRecarregar(key);
+}
+const gVisBar = (key, nomes) => { const a = gVisPref(key); return '<span class="rhx-seg" role="group" aria-label="Visualização">' + nomes.map((n, i) => '<button type="button" aria-pressed="' + (i === a) + '" onclick="gVisSet(\'' + key + '\',' + i + ')">' + esc(n) + '</button>').join("") + '</span>'; };
 // ── navegação, filtros vindos da Visão do gestor e utilidades de gráfico ──
 let gFiltro = null, gFA = null;
 function gIr(key, f) { gFiltro = f ? Object.assign({ key }, f) : null; rhAbrirAba(key); }
@@ -138,11 +153,29 @@ async function gRenderViagens(c) {
       + '<td>' + (a.d == null ? "—" : a.d) + '</td><td>' + gPill(a.cls, a.t) + '</td><td>' + (v.passagem_valor != null ? gMoney(v.passagem_valor) : "—") + '</td>'
       + '<td>' + gBtn("Editar", "gViagemForm('" + v.id + "')") + ' ' + gBtn("Cancelar", "gViagemCancelar('" + v.id + "')", "btn-delete") + '</td></tr>';
   });
+  const desenhar = () => { const vis = gVisPref("viagens");
   c.innerHTML = '<div class="g-duas"><div class="admin-card">' + gCabeca("Compras de passagem") + '<div style="padding:14px">' + gDonut([{ n: dentro, cor: "#1a7f3c", rot: "Dentro dos 15 dias" }, { n: fora, cor: "#d93025", rot: "Fora dos 15 dias" }, { n: semP, cor: "#e8b800", rot: "Futuras sem passagem" }], comp.length + semP) + '</div></div>'
     + '<div class="rhx-kpis g-k2">' + gKpi(fut.length, "Próximas viagens") + gKpi(fora, "Compradas fora dos 15 dias") + gKpi(semP, "Sem passagem registrada") + gKpi(gMoney(gasto), "Total lançado") + '</div></div>'
-    + '<div class="admin-card">' + gCabeca(r.viagens.length && !b.gestor ? "Minhas viagens" : "Viagens", gBtn("+ Nova viagem", "gViagemForm()", "btn-add")) + gChipFiltro("viagens")
+    + '<div class="admin-card">' + gCabeca(r.viagens.length && !b.gestor ? "Minhas viagens" : "Viagens", gVisBar("viagens", ["Tabela", "Quadro", "Linha do tempo"]) + gBtn("+ Nova viagem", "gViagemForm()", "btn-add")) + gChipFiltro("viagens")
     + '<p class="g-nota">' + (b.gestor ? "Visão gestor: todas as viagens." : "Você vê só as suas viagens.") + ' Verde: passagem comprada com 15 dias ou mais de antecedência. Vermelho: menos de 15 dias.</p>'
-    + gTab(["Quem", "Companhia", "Destino", "Escalas", "Ida", "Volta", "Compra", "Antecedência (dias)", "Prazo", "Valor", ""], lin, "Nenhuma viagem lançada.") + '</div>';
+    + (!lista.length ? '<div class="rh-vazio">Nenhuma viagem lançada.</div>' : vis === 1 ? gViagKanban(lista) : vis === 2 ? gViagTimeline(lista) : gTab(["Quem", "Companhia", "Destino", "Escalas", "Ida", "Volta", "Compra", "Antecedência (dias)", "Prazo", "Valor", ""], lin, "Nenhuma viagem lançada.")) + '</div>';
+  };
+  gRedraw.viagens = desenhar; desenhar();
+}
+function gViagKanban(lista) {
+  const col = (t, cls, arr) => '<div class="gv-col"><h4>' + t + ' ' + gPill(cls, String(arr.length)) + '</h4>' + (arr.map(v => { const a = gAlertaViagem(v);
+    return '<div class="gv-item s-' + cls + '"><b>' + esc(v.destino) + '</b><span>' + esc(v.nome) + ' · ' + esc(v.companhia || "—") + (v.escalas ? ' · ' + esc(v.escalas) : '') + '</span><span>Ida ' + gDM(v.data_ida) + (v.data_volta ? ' · volta ' + gDM(v.data_volta) : '') + '</span><span>Compra: ' + (v.passagem_comprada_em ? gDia(v.passagem_comprada_em) + (v.passagem_comprada_hora ? ' ' + esc(v.passagem_comprada_hora) : '') + ' (' + a.d + ' dias antes)' : 'não registrada') + '</span><div>' + gBtn("Editar", "gViagemForm('" + v.id + "')") + '</div></div>'; }).join("") || '<div class="rh-vazio">Nada aqui.</div>') + '</div>';
+  return '<div class="gv-kan">' + col("Dentro dos 15 dias", "ok", lista.filter(v => gAlertaViagem(v).cls === "ok")) + col("Fora do prazo", "bad", lista.filter(v => gAlertaViagem(v).cls === "bad")) + col("Sem passagem", "warn", lista.filter(v => ["warn", "mute"].includes(gAlertaViagem(v).cls))) + '</div>';
+}
+function gViagTimeline(lista) {
+  const dow = (new Date(gHojeV + "T12:00:00Z").getUTCDay() + 6) % 7, seg0 = gSomaDias(gHojeV, -dow);
+  const semanas = Array.from({ length: 6 }, (_, i) => gSomaDias(seg0, i * 7));
+  const pessoas = [...new Set(lista.map(v => v.nome))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const linhas = pessoas.map(n => '<div class="gv-r">' + esc(n) + '</div>' + semanas.map(sm => { const fim = gSomaDias(sm, 6);
+    return '<div>' + lista.filter(v => v.nome === n && v.data_ida <= fim && (v.data_volta || v.data_ida) >= sm).map(v => { const a = gAlertaViagem(v);
+      return '<button type="button" class="gv-chip ' + a.cls + '" onclick="gViagemForm(\'' + v.id + '\')" title="' + esc(v.destino + " · " + a.t) + '"><b>' + esc(v.destino) + '</b> ' + gDM(v.data_ida) + (v.data_volta ? '–' + gDM(v.data_volta) : '') + '</button>'; }).join("") + '</div>'; }).join("")).join("");
+  return '<div class="table-scroll"><div class="gv-tl" style="grid-template-columns:170px repeat(6,minmax(130px,1fr))"><div class="gv-h">Colaborador</div>' + semanas.map(sm => '<div class="gv-h">Semana de ' + gDM(sm) + '</div>').join("") + linhas + '</div></div>'
+    + '<p class="g-nota">Mostra as próximas 6 semanas. Verde: passagem comprada com 15 dias ou mais. Vermelho: fora do prazo. Amarelo: sem passagem. Viagens antigas ficam na tabela.</p>';
 }
 async function gViagemForm(id) {
   const b = await gBase(), v = id ? gViagens.find(x => x.id === id) : {};
@@ -335,15 +368,39 @@ async function gRenderAgenda(c) {
   const fut = await gCall("agenda_listar", { de: gParaIso(hoje + "T00:00"), ate: gParaIso(gSomaDias(hoje, 400) + "T00:00"), pessoa_id: gAgVendedor || undefined });
   const prox = fut.eventos.slice().sort((x, y) => new Date(x.inicio) - new Date(y.inicio));
   const proxHtml = '<div class="admin-card">' + gCabeca("Próximos compromissos", '<span class="g-nota">' + prox.length + ' nos próximos 13 meses</span>') + (prox.length ? '<div class="g-prox">' + prox.map(e => '<div class="g-prox-l"><button type="button" class="g-ev g-ev-v" style="--vc:' + gVCor(e.pessoa_id) + '" onclick="gAgendaForm(\'' + e.id + '\')"><b>' + gDM(gDiaLocal(e.inicio)) + ' · ' + gHora(e.inicio) + '–' + gHora(e.fim) + '</b> <em>' + esc(e.nome) + '</em> · ' + esc(G_TIPO_AG[e.tipo] || "") + ' · ' + esc(e.titulo) + (e.cliente ? ' · ' + esc(e.cliente) : '') + (e.local ? '<span>' + esc(e.local) + '</span>' : '') + '</button><button type="button" class="btn-delete g-prox-x" onclick="gAgendaCancelar(\'' + e.id + '\')" aria-label="Excluir compromisso">Excluir</button></div>').join("") + '</div>' : '<div class="rh-vazio">Nenhum compromisso futuro.</div>') + '</div>';
-  c.innerHTML = '<div class="admin-card">' + gCabeca("Agenda comercial", '<span class="rhx-seg"><button type="button" onclick="gAgNav(-1)" aria-label="Mês anterior">‹</button><button type="button" onclick="gAgNav(0)">Hoje</button><button type="button" onclick="gAgNav(1)" aria-label="Próximo mês">›</button></span><input type="month" class="adm-sel" value="' + mesAtual + '" onchange="gAgIr(this.value)" aria-label="Ir para o mês">'
-    + (r.todos ? '<select class="adm-sel" aria-label="Vendedor" onchange="gAgVendedor=this.value;gRecarregar(\'agenda\')">' + gOpts(b.vendedores.map(p => [p.id, p.name]), gAgVendedor, "Todos os vendedores") + '</select>' : "") + gBtn("+ Novo compromisso", "gAgendaForm()", "btn-add"))
-    + '<p class="g-nota"><b class="g-mes-t">' + G_MESES[mes - 1] + " de " + ano + '</b> · ' + (r.todos ? "Visão gestor: todos os vendedores. Clique num dia para lançar." : "Você vê a sua agenda. Clique num dia para lançar um compromisso.") + '</p>'
-    + legenda + '<div class="g-mes"><div class="g-mes-h">' + ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(n => '<div>' + n + '</div>').join("") + '</div><div class="g-mes-g">' + dias.map(celula).join("") + '</div></div></div>' + proxHtml;
+  const kp = '<div class="rhx-kpis g-k2">' + gKpi(gAgEventos.filter(e => gDiaLocal(e.inicio).slice(0, 7) <= mesAtual && gDiaLocal(e.fim).slice(0, 7) >= mesAtual).length, "Compromissos no mês") + gKpi(evDia(hoje).length, "Hoje") + gKpi(prox.filter(e => gDiaLocal(e.inicio) <= gSomaDias(hoje, 7)).length, "Próximos 7 dias") + gKpi(new Set(prox.map(e => e.pessoa_id)).size, "Vendedores com agenda futura") + '</div>';
+  const semIni = gAgSem || (hoje.slice(0, 7) === mesAtual ? gSomaDias(hoje, -gDiaSem(hoje)) : ini);
+  const dSem = Array.from({ length: 7 }, (_, i) => gSomaDias(semIni, i));
+  const corpoSemana = () => {
+    const vend = (r.todos && !gAgVendedor ? b.vendedores : ve);
+    const lin = vend.map(p => '<div class="gv-r"><span class="gv-av" style="background:' + gVCor(p.id) + '">' + esc(p.name.split(" ").map(x => x[0]).slice(0, 2).join("")) + '</span>' + esc(gPrimeiroNome(p.name)) + '</div>' + dSem.map(d => '<div onclick="gAgendaForm(null,\'' + d + '\')">' + evDia(d).filter(e => e.pessoa_id === p.id).map(e => '<button type="button" class="g-ev g-ev-v" style="--vc:' + gVCor(e.pessoa_id) + '" onclick="event.stopPropagation();gAgendaForm(\'' + e.id + '\')"><b>' + gHora(e.inicio) + '</b> ' + esc(e.titulo) + '</button>').join("") + '</div>').join("")).join("");
+    return legenda + '<div class="table-scroll"><div class="gv-tl" style="grid-template-columns:150px repeat(7,minmax(110px,1fr))"><div class="gv-h">Vendedor</div>' + dSem.map(d => '<div class="gv-h' + (d === hoje ? ' hoje' : '') + '">' + ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][gDiaSem(d)] + " " + gDM(d) + '</div>').join("") + lin + '</div></div>';
+  };
+  const corpoLista = () => {
+    const dias2 = []; prox.forEach(e => { const d = gDiaLocal(e.inicio); if (!dias2.includes(d)) dias2.push(d); });
+    const mini = '<div class="gv-mini">' + ["D", "S", "T", "Q", "Q", "S", "S"].map(x => '<i>' + x + '</i>').join("") + Array.from({ length: gDiaSem(primeiro) }, () => '<span></span>').join("") + Array.from({ length: new Date(Date.UTC(ano, mes, 0)).getUTCDate() }, (_, i) => { const d = primeiro.slice(0, 8) + String(i + 1).padStart(2, "0"); const tem = gAgEventos.some(e => gDiaLocal(e.inicio) <= d && gDiaLocal(e.fim) >= d); return '<button type="button" class="' + (d === hoje ? "hoje " : "") + (tem ? "tem" : "") + '" onclick="gAgendaForm(null,\'' + d + '\')">' + (i + 1) + '</button>'; }).join("") + '</div>';
+    return '<div class="gv-split"><div class="admin-card"><div style="padding:12px"><b>' + G_MESES[mes - 1] + ' ' + ano + '</b>' + mini + '<p class="g-nota">Ponto = dia com compromisso. Clique num dia para lançar.</p></div></div><div class="gv-dias">' + (dias2.slice(0, 20).map(d => '<div class="admin-card"><div style="padding:12px"><b>' + gDia(d) + '</b> <small class="g-nota">' + ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][gDiaSem(d)] + '</small>' + prox.filter(e => gDiaLocal(e.inicio) === d).map(e => '<div class="gv-ln"><span class="gv-av" style="background:' + gVCor(e.pessoa_id) + '">' + esc(e.nome.split(" ").map(x => x[0]).slice(0, 2).join("")) + '</span><button type="button" class="gv-lk" onclick="gAgendaForm(\'' + e.id + '\')"><b>' + esc(e.titulo) + '</b><small>' + esc(e.nome) + ' · ' + gHora(e.inicio) + (e.cliente ? ' · ' + esc(e.cliente) : '') + '</small></button><button type="button" class="btn-delete g-prox-x" onclick="gAgendaCancelar(\'' + e.id + '\')">Excluir</button></div>').join("") + '</div></div>').join("") || '<div class="rh-vazio">Nenhum compromisso futuro.</div>') + '</div></div>';
+  };
+  const desenhar = () => { const vis = gVisPref("agenda");
+    const nav = vis === 1 ? '<span class="rhx-seg"><button type="button" onclick="gAgSemNav(-1)" aria-label="Semana anterior">‹</button><button type="button" onclick="gAgSemNav(0)">Hoje</button><button type="button" onclick="gAgSemNav(1)" aria-label="Próxima semana">›</button></span>'
+      : '<span class="rhx-seg"><button type="button" onclick="gAgNav(-1)" aria-label="Mês anterior">‹</button><button type="button" onclick="gAgNav(0)">Hoje</button><button type="button" onclick="gAgNav(1)" aria-label="Próximo mês">›</button></span><input type="month" class="adm-sel" value="' + mesAtual + '" onchange="gAgIr(this.value)" aria-label="Ir para o mês">';
+    c.innerHTML = kp + '<div class="admin-card">' + gCabeca("Agenda comercial", gVisBar("agenda", ["Mês", "Semana", "Lista"]) + nav
+      + (r.todos ? '<select class="adm-sel" aria-label="Vendedor" onchange="gAgVendedor=this.value;gRecarregar(\'agenda\')">' + gOpts(b.vendedores.map(p => [p.id, p.name]), gAgVendedor, "Todos os vendedores") + '</select>' : "") + gBtn("+ Novo compromisso", "gAgendaForm()", "btn-add"))
+      + '<p class="g-nota"><b class="g-mes-t">' + (vis === 1 ? "Semana de " + gDM(semIni) + " a " + gDM(dSem[6]) : G_MESES[mes - 1] + " de " + ano) + '</b> · ' + (r.todos ? "Visão gestor: todos os vendedores. Clique num dia para lançar." : "Você vê a sua agenda. Clique num dia para lançar um compromisso.") + '</p>'
+      + (vis === 1 ? corpoSemana() : vis === 2 ? corpoLista() : legenda + '<div class="g-mes"><div class="g-mes-h">' + ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(n => '<div>' + n + '</div>').join("") + '</div><div class="g-mes-g">' + dias.map(celula).join("") + '</div></div>') + '</div>' + (vis === 0 ? proxHtml : "");
+  };
+  gRedraw.agenda = desenhar; desenhar();
 }
-function gAgIr(v) { if (!v) return; gAgMes = v + "-01"; gRecarregar("agenda"); }
+let gAgSem = null;
+function gAgSemNav(n) {
+  const hoje = gHoje(), base = gAgSem || (gAgMes && gAgMes.slice(0, 7) !== hoje.slice(0, 7) ? gAgMes : hoje);
+  const ini = n === 0 ? gSomaDias(hoje, -gDiaSem(hoje)) : gSomaDias(gSomaDias(base, -gDiaSem(base)), n * 7);
+  gAgSem = ini; gAgMes = ini.slice(0, 7) + "-01"; gRecarregar("agenda");
+}
+function gAgIr(v) { if (!v) return; gAgMes = v + "-01"; gAgSem = null; gRecarregar("agenda"); }
 function gAgNav(n) {
   const [a, m] = (gAgMes || gHoje().slice(0, 7) + "-01").split("-").map(Number);
-  gAgMes = n === 0 ? gHoje().slice(0, 7) + "-01" : new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 10);
+  gAgMes = n === 0 ? gHoje().slice(0, 7) + "-01" : new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 10); gAgSem = null;
   gRecarregar("agenda");
 }
 function gAgDia(d) {
@@ -395,7 +452,7 @@ async function gRenderSalas(c) {
   const b = await gBase();
   if (!gSalaDia) gSalaDia = gHoje();
   const r = await gCall("sala_listar", { de: gParaIso(gSalaDia + "T00:00"), ate: gParaIso(gSomaDias(gSalaDia, 1) + "T00:00") });
-  gSalas = r; gSalaSel = null; gParts.sala = []; gSalaC = c;
+  gSalas = r; gSalaSel = null; gParts.sala = []; gSalaC = c; gRedraw.salas = () => gSalaDesenhar(gSalaC);
   gSalaDesenhar(c);
 }
 function gSalaDesenhar(c) {
@@ -411,12 +468,33 @@ function gSalaDesenhar(c) {
       + '<div class="g-slots" data-sala="' + s.id + '">' + (G_SLOTS.filter(h => !gSlotPassado(h)).map(h => '<div class="g-slot' + (gSlotOcupado(s.id, h) ? " busy" : "") + '" data-h="' + h + '" data-sala="' + s.id + '">' + h + '</div>').join("") || '<div class="adm-nome" style="grid-column:1/-1;padding:10px">Sem horários livres neste dia.</div>') + '</div>'
       + '<div class="g-conf" id="g-conf"></div></div>'
     : '<div class="admin-card"><div class="rh-vazio">' + (r.salas.length ? "Escolha uma sala acima para ver os dias e horários." : "Nenhuma sala cadastrada ainda.") + '</div></div>';
-  c.innerHTML = (gSalaAviso ? '<div class="g-aviso ' + gSalaAviso.cls + '">' + esc(gSalaAviso.t) + '</div>' : '')
-    + '<div class="admin-card"><div class="rhx-lbl">Passo 1</div>' + gCabeca("Escolha a sala", gBtn("+ Nova sala", "gSalaForm()", "btn-edit")) + '<div class="rhx-tpls">' + tiles + '</div></div>'
-    + passo2
-    + '<div class="admin-card">' + gCabeca("Reuniões de " + gDia(gSalaDia)) + gSalaLista(r) + '</div>';
+  const agora = Date.now(), prox = r.reservas.filter(x => new Date(x.fim).getTime() > agora).sort((x, y) => new Date(x.inicio) - new Date(y.inicio))[0];
+  const kp = '<div class="rhx-kpis g-k2">' + gKpi(r.reservas.length, "Reuniões em " + gDM(gSalaDia)) + gKpi(r.salas.length, "Salas ativas") + gKpi(prox ? gHora(prox.inicio) : "—", "Próxima reunião" + (prox ? " · " + (r.salas.find(x => x.id === prox.sala_id) || {}).nome : "")) + gKpi(r.salas.filter(x => !x.online && !G_SLOTS.every(h => gSlotOcupado(x.id, h))).length, "Salas com horário livre") + '</div>';
+  const aviso = gSalaAviso ? '<div class="g-aviso ' + gSalaAviso.cls + '">' + esc(gSalaAviso.t) + '</div>' : "";
+  const vis = gVisPref("salas"), visBar = gVisBar("salas", ["Reservar", "Agenda do dia", "Lista"]);
+  let corpo;
+  if (vis === 1) {
+    const hs = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
+    const ms = h => new Date(gParaIso(gSalaDia + "T" + h)).getTime();
+    const lin = r.salas.map(x => '<div class="gv-r">' + esc(x.nome) + '</div>' + hs.map(h => { const i = ms(h), f = i + 3600000, rs = r.reservas.filter(y => y.sala_id === x.id && new Date(y.inicio).getTime() < f && new Date(y.fim).getTime() > i);
+      if (rs.length) return '<div>' + rs.map(y => '<span class="gv-chip brand" title="' + esc(y.titulo + " · " + y.nome) + '"><b>' + esc(y.titulo) + '</b> ' + gHora(y.inicio) + '</span>').join("") + '</div>';
+      return gSlotOcupado(x.id, h) ? '<div class="gv-pass"></div>' : '<div><button type="button" class="gv-livre" onclick="gSalaRapido(\'' + x.id + '\',\'' + h + '\')">livre</button></div>'; }).join("")).join("");
+    corpo = '<div class="admin-card">' + gCabeca("Agenda de " + gDia(gSalaDia), visBar + gBtn("+ Nova sala", "gSalaForm()", "btn-edit")) + '<div class="g-dias">' + dias + '<input type="date" value="' + gSalaDia + '" onchange="gSalaDiaSet(this.value)" aria-label="Escolher outro dia"></div>'
+      + '<div class="table-scroll"><div class="gv-tl" style="grid-template-columns:170px repeat(10,minmax(86px,1fr))"><div class="gv-h">Sala</div>' + hs.map(h => '<div class="gv-h">' + h + '</div>').join("") + lin + '</div></div><p class="g-nota">Clique em "livre" para abrir a reserva já nesse horário. Cinza = horário que já passou.</p></div>'
+      + '<div class="admin-card">' + gCabeca("Reuniões de " + gDia(gSalaDia)) + gSalaLista(r) + '</div>';
+  } else if (vis === 2) {
+    const [ay, am] = gSalaDia.split("-").map(Number), prim = gSalaDia.slice(0, 8) + "01", nd = new Date(Date.UTC(ay, am, 0)).getUTCDate();
+    const mini = '<div class="gv-mini">' + ["D", "S", "T", "Q", "Q", "S", "S"].map(x => '<i>' + x + '</i>').join("") + Array.from({ length: gDiaSem(prim) }, () => '<span></span>').join("") + Array.from({ length: nd }, (_, i) => { const d = prim.slice(0, 8) + String(i + 1).padStart(2, "0"); return '<button type="button" class="' + (d === gSalaDia ? "hoje" : "") + '" onclick="gSalaDiaSet(\'' + d + '\')">' + (i + 1) + '</button>'; }).join("") + '</div>';
+    corpo = '<div class="gv-split"><div class="admin-card"><div style="padding:12px"><b>' + G_MESES[am - 1] + ' ' + ay + '</b>' + mini + '</div></div><div class="admin-card">' + gCabeca("Reuniões de " + gDia(gSalaDia), visBar + gBtn("+ Nova reserva", "gVisSet('salas',0)", "btn-add")) + gSalaLista(r) + '</div></div>';
+  } else {
+    corpo = '<div class="admin-card"><div class="rhx-lbl">Passo 1</div>' + gCabeca("Escolha a sala", visBar + gBtn("+ Nova sala", "gSalaForm()", "btn-edit")) + '<div class="rhx-tpls">' + tiles + '</div></div>'
+      + passo2
+      + '<div class="admin-card">' + gCabeca("Reuniões de " + gDia(gSalaDia)) + gSalaLista(r) + '</div>';
+  }
+  c.innerHTML = aviso + kp + corpo;
   gSalaAviso = null;
 }
+function gSalaRapido(id, h) { gSalaEsc = id; gVisSet("salas", 0); gSalaSel = { sala: id, a: h, b: h }; gSelPintar(); }
 function gSalaLista(r) {
   if (!r.reservas.length) return '<div class="rh-vazio">Nenhuma reunião agendada neste dia.</div>';
   const nomeSala = id => (r.salas.find(x => x.id === id) || {}).nome || "—";

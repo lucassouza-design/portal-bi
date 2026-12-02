@@ -547,6 +547,29 @@
   .g-prox { display:flex; flex-direction:column; gap:6px; } .g-prox .g-ev { width:100%; } .g-prox .g-ev span { display:inline; margin-left:8px; }
   .g-ev span { display:block; font-size:11px; color:var(--muted); }
   .g-ev-visita { border-left-color:#1a7f3c; } .g-ev-reuniao { border-left-color:#2f66bd; } .g-ev-ligacao { border-left-color:#8a5a00; } .g-ev-feira { border-left-color:#7a3db5; } .g-ev-outro { border-left-color:#5a6a85; }
+  /* visualizações A/B/C das abas de Gestão */
+  .gv-tl { display:grid; border:1px solid var(--border); border-radius:12px; overflow:hidden; min-width:640px; }
+  .gv-tl>div { border-right:1px solid var(--border); border-bottom:1px solid var(--border); padding:6px; min-height:48px; display:flex; flex-direction:column; gap:3px; font-size:12px; min-width:0; }
+  .gv-tl .gv-h { background:var(--tab-hover); min-height:0; font-size:11px; font-weight:700; color:var(--head); text-transform:uppercase; letter-spacing:.04em; }
+  .gv-tl .gv-h.hoje { color:var(--navy); box-shadow:inset 0 -3px 0 var(--navy); }
+  .gv-tl .gv-r { background:var(--tab-hover); font-weight:600; flex-direction:row; align-items:center; gap:8px; }
+  .gv-tl .gv-pass { background:repeating-linear-gradient(135deg,var(--bg2) 0 6px,transparent 6px 12px); }
+  .gv-livre { border:1px dashed var(--border); background:transparent; color:var(--muted); border-radius:8px; font:inherit; font-size:11px; padding:6px 0; cursor:pointer; }
+  .gv-livre:hover { border-color:var(--navy); color:var(--navy); }
+  .gv-av { width:26px; height:26px; border-radius:50%; display:inline-grid; place-items:center; font-size:10px; font-weight:700; color:#fff; flex:none; }
+  .gv-chip { text-align:left; border:0; border-left:4px solid var(--navy); border-radius:7px; padding:4px 7px; background:var(--tab-hover); color:var(--text); font:inherit; font-size:11.5px; cursor:pointer; display:block; }
+  .gv-chip.ok { border-left-color:#1a7f3c; background:#e3f6ea; color:#14532d; } .gv-chip.bad { border-left-color:#d93025; background:#fde4e0; color:#8f1d16; } .gv-chip.warn { border-left-color:#e8b800; background:#fff3d6; color:#6b4600; } .gv-chip.mute { background:var(--bg2); }
+  .gv-kan { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; padding:14px; }
+  .gv-col { background:var(--tab-hover); border:1px solid var(--border); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px; min-width:0; }
+  .gv-col h4 { margin:0; display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--head); }
+  .gv-item { background:var(--white); border:1px solid var(--border); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:3px; font-size:13px; }
+  .gv-item span { font-size:12px; color:var(--muted); } .gv-item.s-ok { border-left:4px solid #1a7f3c; } .gv-item.s-bad { border-left:4px solid #d93025; } .gv-item.s-warn { border-left:4px solid #e8b800; }
+  .gv-split { display:grid; grid-template-columns:300px 1fr; gap:14px; align-items:start; } .gv-dias { display:flex; flex-direction:column; gap:10px; min-width:0; }
+  @media (max-width:820px) { .gv-split { grid-template-columns:1fr; } }
+  .gv-mini { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; margin-top:10px; text-align:center; }
+  .gv-mini i { font-style:normal; font-size:10px; color:var(--muted); } .gv-mini button { border:0; background:transparent; color:var(--text); font:inherit; font-size:12px; padding:6px 0; border-radius:6px; cursor:pointer; position:relative; }
+  .gv-mini button:hover { background:var(--tab-hover); } .gv-mini button.hoje { background:var(--navy); color:#fff; } .gv-mini button.tem::after { content:''; position:absolute; bottom:1px; left:50%; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:var(--navy2); }
+  .gv-ln { display:flex; gap:10px; align-items:center; margin-top:8px; } .gv-lk { flex:1; text-align:left; border:0; background:transparent; font:inherit; color:var(--text); cursor:pointer; display:flex; flex-direction:column; min-width:0; padding:0; } .gv-lk small { color:var(--muted); }
   .g-neg { color:var(--danger); font-weight:700; } .g-pos { color:#1a7f3c; font-weight:700; }
   #g-msg { display:none; margin-top:8px; font-size:12px; color:var(--danger); }
   .g-dias { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:0 0 14px; }
