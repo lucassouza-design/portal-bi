@@ -1,6 +1,6 @@
 // Edge Function: push-api (avisos push do app do colaborador /app)
 // Autenticação: JWT da portal-auth (usuário) ou service_role (cron, ação "disparar").
-// Ações do usuário: chave (chave pública VAPID), inscrever, cancelar, status, teste (só admin, envia para os próprios aparelhos).
+// Ações do usuário: acesso (app liberado só para quem está em portal_app_liberados), chave (chave pública VAPID), inscrever, cancelar, status, teste (só admin, envia para os próprios aparelhos).
 // Ação do cron: disparar (regra da agenda de massagem; ver docs/app-colaborador.md).
 // Secrets: SERVICE_ROLE, JWT_SECRET (já usados pela avisos-api), VAPID_PUBLIC, VAPID_PRIVATE, VAPID_SUBJECT (mailto:...).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -131,6 +131,10 @@ Deno.serve(async (req) => {
     const { data: u } = await supabase.from("usuarios_portal").select("id, ativo, is_admin").eq("id", pl.uid).maybeSingle();
     if (!u || !u.ativo) return err("Não autenticado", H, 401);
 
+    if (b.action === "acesso") {
+      const { data } = await supabase.from("portal_app_liberados").select("usuario_id").eq("usuario_id", u.id).maybeSingle();
+      return ok({ liberado: !!data }, H);
+    }
     if (b.action === "chave") {
       if (!VAPID_PUBLIC || !VAPID_PRIVATE) return err("Avisos indisponíveis", H, 503);
       return ok({ publicKey: VAPID_PUBLIC }, H);

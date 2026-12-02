@@ -2,6 +2,9 @@
 
 App mobile instalável do Portal MCPack, no mesmo formato do Bem-Estar da Renata. Fica em `https://portal.bi.mcpack.com.br/app/` (GitHub Pages, sem build).
 
+## Liberação (fase de teste)
+Só quem está em `portal_app_liberados` (hoje: Lucas, id 1, e Vânia, id 31) usa o app; os demais veem "App em teste" depois do login. Liberar alguém: `insert into portal_app_liberados (usuario_id) values (<id de usuarios_portal>);`. Liberar geral: trocar a ação `acesso` da `push-api` para sempre devolver `liberado: true`. A trava vale para a tela do app; as APIs continuam as mesmas do portal.
+
 ## Instalar
 - **Android (Chrome):** abrir o link; o cartão "Instalar no celular" da tela de entrada tem o botão "Instalar aplicativo" (ou menu > Instalar aplicativo).
 - **iPhone (Safari):** Compartilhar > Adicionar à Tela de Início.
