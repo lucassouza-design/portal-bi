@@ -271,6 +271,13 @@
   .admin-table tbody tr:hover td { background:var(--tab-hover); }
   .tag-admin { background:var(--navy); color:#fff; border-radius:999px; padding:2px 8px; font-size:10px; font-weight:700; margin-left:6px; }
   .badge-pages { display:flex; flex-wrap:wrap; gap:4px; }
+  .odoo-cel { display:flex; flex-direction:column; gap:4px; align-items:flex-start; min-width:150px; }
+  .odoo-pill { border-radius:999px; padding:2px 10px; font-size:11px; font-weight:700; }
+  .odoo-pill.sim { background:#e3f6ea; color:#1a7f3c; }
+  .odoo-pill.nao { background:#eef1f5; color:var(--muted); }
+  .odoo-pill.sem { background:#fff3d6; color:#8a5a00; }
+  .odoo-sub { font-size:11px; color:var(--muted); }
+  .odoo-link { background:none; border:0; padding:0; color:var(--navy); font-size:11px; font-weight:600; text-decoration:underline; cursor:pointer; font-family:inherit; }
   .badge-page { background:var(--tab-hover); color:var(--navy); border-radius:999px; padding:2px 10px; font-size:11px; font-weight:600; }
   .btn-edit, .btn-delete { background:transparent; border:1px solid var(--input-bd); border-radius:10px; padding:0 12px; min-height:36px; font-size:12px; font-weight:600; color:var(--muted); cursor:pointer; transition:all .2s; }
   .btn-delete { margin-left:4px; }
@@ -622,7 +629,7 @@
           <div class="admin-card-h">Usuários cadastrados <button class="btn-add" onclick="abrirModalAdd()">+ Novo usuário</button></div>
           <div class="table-scroll">
             <table class="admin-table">
-              <thead><tr><th>Usuário</th><th>Status</th><th>Páginas liberadas</th><th>Ações</th></tr></thead>
+              <thead><tr><th>Usuário</th><th>Status</th><th>Acesso Odoo</th><th>Páginas liberadas</th><th>Ações</th></tr></thead>
               <tbody id="users-tbody"></tbody>
             </table>
           </div>
@@ -1837,7 +1844,7 @@ async function irParaAdmin() {
 }
 async function renderAdminTable() {
   const tbody = document.getElementById("users-tbody");
-  tbody.innerHTML = "<tr><td colspan='4' style='text-align:center;color:var(--muted);padding:20px'>Carregando...</td></tr>";
+  tbody.innerHTML = "<tr><td colspan='5' style='text-align:center;color:var(--muted);padding:20px'>Carregando...</td></tr>";
   try {
     const resp = await fetch(EDGE_URL, {
       method: "POST",
@@ -1846,10 +1853,17 @@ async function renderAdminTable() {
     });
     const data = await resp.json();
     if (!resp.ok || data.error) {
-      tbody.innerHTML = "<tr><td colspan='4'>Erro: " + esc(data.error||"") + "</td></tr>";
+      tbody.innerHTML = "<tr><td colspan='5'>Erro: " + esc(data.error||"") + "</td></tr>";
       return;
     }
     const users = data.users || [];
+    odooLinhas = {};
+    try {
+      const ro = await fetch(ODOO_VINC_URL, { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + currentToken }, body: JSON.stringify({ action: "list" }) });
+      const dj = await ro.json();
+      if (dj.ok) (dj.linhas || []).forEach(l => { odooLinhas[l.usuario_id] = l; });
+      else odooErroLista = dj.error || "Erro";
+    } catch (e) { odooErroLista = "Sem conexão com o Odoo"; }
     tbody.innerHTML = "";
     users.forEach(u => {
       const isSelf = u.username === currentUser;
@@ -1870,20 +1884,105 @@ async function renderAdminTable() {
             <span class="toggle-label ${u.ativo ? 'ativo' : 'inativo'}">${u.ativo ? "Ativo" : "Inativo"}</span>
           </div>
         </td>
+        <td>${odooCelHtml(u)}</td>
         <td><div class="badge-pages">${pagesHtml}</div></td>
         <td>
           <button class="btn-edit">Editar</button>
           ${!u.is_admin ? `<button class="btn-delete">Remover</button>` : ''}
         </td>`;
       tr.querySelector("input[type=checkbox]").addEventListener("change", ev => toggleAtivo(u.username, ev.target));
+      const ob = tr.querySelector(".odoo-link"); if (ob) ob.addEventListener("click", () => odooAbrir(u.id, u.username));
       tr.querySelector(".btn-edit").addEventListener("click", () => abrirModalEdit(u.id, u.username));
       const del = tr.querySelector(".btn-delete");
       if (del) del.addEventListener("click", () => deletarUsuario(u.id, u.username));
       tbody.appendChild(tr);
     });
   } catch(e) {
-    tbody.innerHTML = "<tr><td colspan='4'>Erro de conexão.</td></tr>";
+    tbody.innerHTML = "<tr><td colspan='5'>Erro de conexão.</td></tr>";
   }
+}
+// ── Acesso Odoo (vínculo usuário do portal <-> funcionário/usuário do Odoo) ──
+const ODOO_VINC_URL = "https://igsoruvlyvydocdfatde.supabase.co/functions/v1/odoo-vinculo-api";
+let odooLinhas = {}, odooErroLista = "";
+async function odooCall(action, extra) {
+  const r = await fetch(ODOO_VINC_URL, { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + currentToken }, body: JSON.stringify({ action, ...(extra || {}) }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.ok) throw new Error(d.error || "Erro " + r.status);
+  return d;
+}
+function odooCelHtml(u) {
+  const l = odooLinhas[u.id];
+  if (!l) return '<div class="odoo-cel"><span class="odoo-pill sem">—</span><button class="odoo-link" type="button">Vincular</button></div>';
+  if (!l.vinculado) return '<div class="odoo-cel"><span class="odoo-pill sem">Sem vínculo</span>' + (l.sugestao ? '<span class="odoo-sub">Sugestão: ' + esc(l.sugestao.name) + '</span>' : '') + '<button class="odoo-link" type="button">Vincular</button></div>';
+  const f = l.funcionario || {};
+  const sub = [f.matricula ? "Mat. " + f.matricula : "", "ID Odoo " + (f.id || "?")].filter(Boolean).join(" · ");
+  return '<div class="odoo-cel"><span class="odoo-pill ' + (l.acesso ? "sim" : "nao") + '">' + (l.acesso ? "Sim" : "Não") + '</span><span class="odoo-sub">' + esc(sub) + '</span><button class="odoo-link" type="button">Gerenciar</button></div>';
+}
+function odooFechar() { const o = document.getElementById("odoo-modal"); if (o) o.remove(); }
+function odooAbrir(uid, username) {
+  odooFechar();
+  const o = document.createElement("div");
+  o.className = "modal-overlay active"; o.id = "odoo-modal";
+  o.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="odoo-modal-t"><h3 id="odoo-modal-t">Acesso Odoo: ' + esc(username) + '</h3><div id="odoo-modal-body"></div><div id="odoo-modal-err" role="alert" style="color:var(--danger);font-size:13px;margin-top:10px;display:none"></div><div class="modal-footer"><button type="button" class="btn-cancel" onclick="odooFechar()">Fechar</button></div></div>';
+  o.addEventListener("mousedown", e => { if (e.target === o) odooFechar(); });
+  document.body.appendChild(o);
+  odooDesenhar(uid);
+}
+function odooErro(m) { const e = document.getElementById("odoo-modal-err"); if (!e) return; e.textContent = m || ""; e.style.display = m ? "block" : "none"; }
+function odooDesenhar(uid) {
+  const b = document.getElementById("odoo-modal-body"); if (!b) return;
+  const l = odooLinhas[uid] || {};
+  odooErro(odooErroLista && !odooLinhas[uid] ? odooErroLista : "");
+  if (l.vinculado) {
+    const f = l.funcionario || {};
+    b.innerHTML = '<div class="field"><label>Funcionário no Odoo</label><div><strong>' + esc(f.name || "") + '</strong><div class="odoo-sub">' + esc([f.matricula ? "Matrícula " + f.matricula : "Sem matrícula no Odoo", "ID Odoo " + f.id, f.email || "", f.ativo === false ? "funcionário arquivado" : ""].filter(Boolean).join(" · ")) + '</div></div></div>'
+      + '<div class="field"><label>Usuário no Odoo</label>' + (f.user_id
+        ? '<div class="toggle-wrap"><label class="toggle"><input type="checkbox" id="odoo-acesso" ' + (l.acesso ? "checked" : "") + ' aria-label="Acesso ao Odoo"><span class="toggle-slider"></span></label><span class="toggle-label ' + (l.acesso ? "ativo" : "inativo") + '">' + (l.acesso ? "Acesso ao Odoo: Sim" : "Acesso ao Odoo: Não") + '</span></div><div class="odoo-sub" style="margin-top:6px">Login: ' + esc(l.login || "") + '. Ligar ou desligar aqui ativa ou arquiva o usuário no Odoo.</div>'
+        : '<div class="odoo-sub">Este funcionário não tem usuário no Odoo (sem licença). O usuário precisa ser criado no Odoo.</div>') + '</div>'
+      + '<div style="margin-top:10px"><button type="button" class="btn-edit" id="odoo-desv">Desvincular</button></div>';
+    const cb = document.getElementById("odoo-acesso");
+    if (cb) cb.onchange = async () => {
+      const novo = cb.checked;
+      if (!novo && !confirm("Desativar o usuário no Odoo? A pessoa perde o acesso e a licença é liberada.")) { cb.checked = true; return; }
+      cb.disabled = true; odooErro("");
+      try { await odooCall("acesso", { usuario_id: uid, ativo: novo }); await odooRecarregar(uid); }
+      catch (e) { odooErro(e.message); cb.checked = !novo; cb.disabled = false; }
+    };
+    document.getElementById("odoo-desv").onclick = async () => {
+      if (!confirm("Desvincular? O usuário do portal e o do Odoo continuam como estão, só deixam de estar ligados.")) return;
+      try { await odooCall("desvincular", { usuario_id: uid }); await odooRecarregar(uid); } catch (e) { odooErro(e.message); }
+    };
+    return;
+  }
+  b.innerHTML = '<p class="odoo-sub" style="margin:0 0 10px">Este usuário ainda não está ligado a um funcionário do Odoo. Busque por nome, e-mail, matrícula ou ID Odoo.</p>'
+    + (l.sugestao ? '<div class="field"><label>Sugestão (mesmo e-mail ou matrícula)</label><div class="odoo-cel"><strong>' + esc(l.sugestao.name) + '</strong><span class="odoo-sub">' + esc([l.sugestao.matricula ? "Mat. " + l.sugestao.matricula : "", "ID Odoo " + l.sugestao.id, l.sugestao.email || ""].filter(Boolean).join(" · ")) + '</span><button type="button" class="btn-save" id="odoo-sug">Vincular a este</button></div></div>' : '')
+    + '<div class="field"><label for="odoo-q">Buscar funcionário</label><input type="text" id="odoo-q" placeholder="Nome, e-mail, matrícula ou ID" autocomplete="off"/></div><div id="odoo-res"></div>';
+  const sug = document.getElementById("odoo-sug");
+  if (sug) sug.onclick = () => odooVincular(uid, l.sugestao.id);
+  let t = null;
+  document.getElementById("odoo-q").oninput = ev => {
+    clearTimeout(t); const q = ev.target.value;
+    t = setTimeout(async () => {
+      const r = document.getElementById("odoo-res"); if (!r) return;
+      if (q.trim().length < 2) { r.innerHTML = ""; return; }
+      r.innerHTML = '<div class="odoo-sub">Buscando…</div>';
+      try {
+        const d = await odooCall("buscar", { q });
+        r.innerHTML = d.funcionarios.length ? d.funcionarios.map(f => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--border,#e3e8ef)"><div><strong>' + esc(f.name) + '</strong><div class="odoo-sub">' + esc([f.matricula ? "Mat. " + f.matricula : "", "ID " + f.id, f.email || "", f.user_id ? "tem usuário Odoo" : "sem usuário Odoo", f.ativo ? "" : "arquivado"].filter(Boolean).join(" · ")) + '</div></div>' + (f.ligado_a ? '<span class="odoo-sub">já ligado</span>' : '<button type="button" class="btn-edit" data-eid="' + f.id + '">Vincular</button>') + '</div>').join("") : '<div class="odoo-sub">Nenhum funcionário encontrado.</div>';
+        r.querySelectorAll("[data-eid]").forEach(bt => bt.onclick = () => odooVincular(uid, Number(bt.getAttribute("data-eid"))));
+      } catch (e) { r.innerHTML = ""; odooErro(e.message); }
+    }, 350);
+  };
+}
+async function odooVincular(uid, eid) {
+  odooErro("");
+  try { await odooCall("vincular", { usuario_id: uid, odoo_employee_id: eid }); await odooRecarregar(uid); } catch (e) { odooErro(e.message); }
+}
+async function odooRecarregar(uid) {
+  const d = await odooCall("list");
+  odooLinhas = {}; (d.linhas || []).forEach(l => { odooLinhas[l.usuario_id] = l; });
+  odooDesenhar(uid);
+  renderAdminTable();
 }
 async function toggleAtivo(username, checkbox) {
   const novoEstado = checkbox.checked;
