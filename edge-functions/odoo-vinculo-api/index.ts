@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
         const emps = empIds.length ? await odoo("hr.employee", "read", [empIds], { fields: EMP_FIELDS }) : [];
         const em = new Map(emps.map((e: any) => [e.id, emp(e)]));
         const userIds = [...new Set(emps.map((e: any) => (Array.isArray(e.user_id) ? e.user_id[0] : null)).filter(Boolean))] as number[];
-        const users = userIds.length ? await odoo("res.users", "read", [userIds], { fields: ["id", "login", "active"] }) : [];
+        const users = userIds.length ? await odoo("res.users", "read", [userIds], { fields: ["id", "login", "active", "share"] }) : [];
         const um = new Map(users.map((x: any) => [x.id, x]));
 
         // Sugestão para quem ainda não tem vínculo: e-mail (usuário do portal ou e-mail de trabalho) ou matrícula.
@@ -117,6 +117,7 @@ Deno.serve(async (req) => {
           return {
             usuario_id: u.id, vinculado: !!v, funcionario: e,
             acesso: !!(usr && usr.active), login: usr?.login ?? null, user_id: usr?.id ?? null,
+            tipo: usr ? (usr.share ? "portal" : "interno") : null, nome: u.nome ?? null,
             sugestao: sugestoes.get(u.id) ?? null,
           };
         });

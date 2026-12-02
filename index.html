@@ -271,6 +271,12 @@
   .admin-table tbody tr:hover td { background:var(--tab-hover); }
   .tag-admin { background:var(--navy); color:#fff; border-radius:999px; padding:2px 8px; font-size:10px; font-weight:700; margin-left:6px; }
   .badge-pages { display:flex; flex-wrap:wrap; gap:4px; }
+  .adm-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 12px; }
+  .adm-q { flex:1 1 280px; min-width:200px; padding:9px 12px; border:1px solid var(--border); border-radius:12px; background:var(--bg2); color:var(--text,inherit); font:inherit; font-size:13px; }
+  .adm-sel { padding:9px 10px; border:1px solid var(--border); border-radius:12px; background:var(--bg2); color:var(--text,inherit); font:inherit; font-size:13px; }
+  .adm-nome { font-size:12px; color:var(--muted); margin-top:2px; }
+  .badge-mais { background:transparent; border:1px dashed var(--border); color:var(--muted); border-radius:999px; padding:2px 10px; font-size:11px; font-weight:600; cursor:default; }
+  .odoo-pill.port { background:#e1ecfb; color:#1c4f9c; }
   .odoo-cel { display:flex; flex-direction:column; gap:4px; align-items:flex-start; min-width:150px; }
   .odoo-pill { border-radius:999px; padding:2px 10px; font-size:11px; font-weight:700; }
   .odoo-pill.sim { background:#e3f6ea; color:#1a7f3c; }
@@ -627,9 +633,15 @@
       <div class="admin-body">
         <div class="admin-card">
           <div class="admin-card-h">Usuários cadastrados <button class="btn-add" onclick="abrirModalAdd()">+ Novo usuário</button></div>
+          <div class="adm-bar">
+            <input type="search" id="adm-q" class="adm-q" placeholder="Buscar por nome, e-mail, matrícula ou ID Odoo" aria-label="Buscar usuário" autocomplete="off" oninput="admDesenhar()"/>
+            <select id="adm-f-st" class="adm-sel" aria-label="Filtrar por status do portal" onchange="admDesenhar()"><option value="">Portal: todos</option><option value="ativo">Portal: ativos</option><option value="inativo">Portal: inativos</option></select>
+            <select id="adm-f-od" class="adm-sel" aria-label="Filtrar por acesso ao Odoo" onchange="admDesenhar()"><option value="">Odoo: todos</option><option value="interno">Odoo interno</option><option value="portal">Portal (técnico)</option><option value="sem">Sem acesso</option><option value="semvinc">Sem vínculo</option></select>
+            <span id="adm-count" class="odoo-sub"></span>
+          </div>
           <div class="table-scroll">
             <table class="admin-table">
-              <thead><tr><th>Usuário</th><th>Status</th><th>Acesso Odoo</th><th>Páginas liberadas</th><th>Ações</th></tr></thead>
+              <thead><tr><th>Pessoa</th><th>Portal BI</th><th>Odoo</th><th>Páginas liberadas</th><th>Ações</th></tr></thead>
               <tbody id="users-tbody"></tbody>
             </table>
           </div>
@@ -1842,6 +1854,7 @@ async function irParaAdmin() {
   marcarAtivo("admin");
   await renderAdminTable();
 }
+let admUsers = [];
 async function renderAdminTable() {
   const tbody = document.getElementById("users-tbody");
   tbody.innerHTML = "<tr><td colspan='5' style='text-align:center;color:var(--muted);padding:20px'>Carregando...</td></tr>";
@@ -1856,50 +1869,79 @@ async function renderAdminTable() {
       tbody.innerHTML = "<tr><td colspan='5'>Erro: " + esc(data.error||"") + "</td></tr>";
       return;
     }
-    const users = data.users || [];
-    odooLinhas = {};
+    admUsers = (data.users || []).slice().sort((a, b) => (b.is_admin ? 1 : 0) - (a.is_admin ? 1 : 0) || (b.ativo ? 1 : 0) - (a.ativo ? 1 : 0) || a.username.localeCompare(b.username, "pt-BR"));
+    odooLinhas = {}; odooErroLista = "";
     try {
       const ro = await fetch(ODOO_VINC_URL, { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + currentToken }, body: JSON.stringify({ action: "list" }) });
       const dj = await ro.json();
       if (dj.ok) (dj.linhas || []).forEach(l => { odooLinhas[l.usuario_id] = l; });
       else odooErroLista = dj.error || "Erro";
     } catch (e) { odooErroLista = "Sem conexão com o Odoo"; }
-    tbody.innerHTML = "";
-    users.forEach(u => {
-      const isSelf = u.username === currentUser;
-      const pagesHtml = (u.paginas || []).map(p => `<span class="badge-page">${esc(p.label)}</span>`).join("");
-      const disabledAttr = isSelf ? "disabled title='Não é possível alterar seu próprio status'" : "";
-      const tr = document.createElement("tr");
-      tr.innerHTML = `
-        <td>
-          <strong>${esc(u.username)}</strong>
-          ${u.is_admin ? '<span class="tag-admin">ADMIN</span>' : ''}
-        </td>
-        <td>
-          <div class="toggle-wrap">
-            <label class="toggle">
-              <input type="checkbox" ${u.ativo ? "checked" : ""} ${disabledAttr} aria-label="Ativar ou desativar usuário">
-              <span class="toggle-slider"></span>
-            </label>
-            <span class="toggle-label ${u.ativo ? 'ativo' : 'inativo'}">${u.ativo ? "Ativo" : "Inativo"}</span>
-          </div>
-        </td>
-        <td>${odooCelHtml(u)}</td>
-        <td><div class="badge-pages">${pagesHtml}</div></td>
-        <td>
-          <button class="btn-edit">Editar</button>
-          ${!u.is_admin ? `<button class="btn-delete">Remover</button>` : ''}
-        </td>`;
-      tr.querySelector("input[type=checkbox]").addEventListener("change", ev => toggleAtivo(u.username, ev.target));
-      const ob = tr.querySelector(".odoo-link"); if (ob) ob.addEventListener("click", () => odooAbrir(u.id, u.username));
-      tr.querySelector(".btn-edit").addEventListener("click", () => abrirModalEdit(u.id, u.username));
-      const del = tr.querySelector(".btn-delete");
-      if (del) del.addEventListener("click", () => deletarUsuario(u.id, u.username));
-      tbody.appendChild(tr);
-    });
+    admDesenhar();
   } catch(e) {
     tbody.innerHTML = "<tr><td colspan='5'>Erro de conexão.</td></tr>";
   }
+}
+function odooSituacao(u) {
+  const l = odooLinhas[u.id];
+  if (!l) return "semvinc";
+  if (!l.vinculado) return "semvinc";
+  if (!l.acesso) return "sem";
+  return l.tipo === "portal" ? "portal" : "interno";
+}
+function admDesenhar() {
+  const tbody = document.getElementById("users-tbody"); if (!tbody) return;
+  const q = rhNorm((document.getElementById("adm-q") || {}).value || "");
+  const fst = (document.getElementById("adm-f-st") || {}).value || "", fod = (document.getElementById("adm-f-od") || {}).value || "";
+  const lista = admUsers.filter(u => {
+    const l = odooLinhas[u.id] || {}, f = l.funcionario || {};
+    if (fst === "ativo" && !u.ativo) return false;
+    if (fst === "inativo" && u.ativo) return false;
+    if (fod && odooSituacao(u) !== fod) return false;
+    if (!q) return true;
+    return rhNorm([u.username, l.nome, f.name, f.matricula, f.id, f.email].join(" ")).includes(q);
+  });
+  const cnt = document.getElementById("adm-count"); if (cnt) cnt.textContent = lista.length + " de " + admUsers.length + " usuários";
+  tbody.innerHTML = "";
+  if (!lista.length) { tbody.innerHTML = "<tr><td colspan='5' style='text-align:center;color:var(--muted);padding:20px'>Nenhum usuário encontrado.</td></tr>"; return; }
+  lista.forEach(u => {
+    const isSelf = u.username === currentUser;
+    const l = odooLinhas[u.id] || {};
+    const pg = u.paginas || [];
+    const pagesHtml = pg.slice(0, 3).map(p => `<span class="badge-page">${esc(p.label)}</span>`).join("")
+      + (pg.length > 3 ? `<span class="badge-mais" title="${esc(pg.slice(3).map(p => p.label).join(", "))}">+${pg.length - 3}</span>` : "")
+      + (!pg.length ? '<span class="odoo-sub">Nenhuma</span>' : "");
+    const disabledAttr = isSelf ? "disabled title='Não é possível alterar seu próprio status'" : "";
+    const nomeSub = [l.nome && rhNorm(l.nome) !== rhNorm(u.username) ? l.nome : "", (l.funcionario && l.funcionario.matricula) ? "Mat. " + l.funcionario.matricula : ""].filter(Boolean).join(" · ");
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>
+        <strong>${esc(u.username)}</strong>
+        ${u.is_admin ? '<span class="tag-admin">ADMIN</span>' : ''}
+        ${nomeSub ? '<div class="adm-nome">' + esc(nomeSub) + '</div>' : ''}
+      </td>
+      <td>
+        <div class="toggle-wrap">
+          <label class="toggle">
+            <input type="checkbox" ${u.ativo ? "checked" : ""} ${disabledAttr} aria-label="Ativar ou desativar acesso ao Portal BI">
+            <span class="toggle-slider"></span>
+          </label>
+          <span class="toggle-label ${u.ativo ? 'ativo' : 'inativo'}">${u.ativo ? "Ativo" : "Inativo"}</span>
+        </div>
+      </td>
+      <td>${odooCelHtml(u)}</td>
+      <td><div class="badge-pages">${pagesHtml}</div></td>
+      <td>
+        <button class="btn-edit">Editar</button>
+        ${!u.is_admin ? `<button class="btn-delete">Remover</button>` : ''}
+      </td>`;
+    tr.querySelector("input[type=checkbox]").addEventListener("change", ev => toggleAtivo(u.username, ev.target));
+    const ob = tr.querySelector(".odoo-link"); if (ob) ob.addEventListener("click", () => odooAbrir(u.id, u.username));
+    tr.querySelector(".btn-edit").addEventListener("click", () => abrirModalEdit(u.id, u.username));
+    const del = tr.querySelector(".btn-delete");
+    if (del) del.addEventListener("click", () => deletarUsuario(u.id, u.username));
+    tbody.appendChild(tr);
+  });
 }
 // ── Acesso Odoo (vínculo usuário do portal <-> funcionário/usuário do Odoo) ──
 const ODOO_VINC_URL = "https://igsoruvlyvydocdfatde.supabase.co/functions/v1/odoo-vinculo-api";
@@ -1911,12 +1953,12 @@ async function odooCall(action, extra) {
   return d;
 }
 function odooCelHtml(u) {
-  const l = odooLinhas[u.id];
+  const l = odooLinhas[u.id], sit = odooSituacao(u);
   if (!l) return '<div class="odoo-cel"><span class="odoo-pill sem">—</span><button class="odoo-link" type="button">Vincular</button></div>';
   if (!l.vinculado) return '<div class="odoo-cel"><span class="odoo-pill sem">Sem vínculo</span>' + (l.sugestao ? '<span class="odoo-sub">Sugestão: ' + esc(l.sugestao.name) + '</span>' : '') + '<button class="odoo-link" type="button">Vincular</button></div>';
   const f = l.funcionario || {};
-  const sub = [f.matricula ? "Mat. " + f.matricula : "", "ID Odoo " + (f.id || "?")].filter(Boolean).join(" · ");
-  return '<div class="odoo-cel"><span class="odoo-pill ' + (l.acesso ? "sim" : "nao") + '">' + (l.acesso ? "Sim" : "Não") + '</span><span class="odoo-sub">' + esc(sub) + '</span><button class="odoo-link" type="button">Gerenciar</button></div>';
+  const pill = { interno: ['sim', 'Odoo interno'], portal: ['port', 'Portal (técnico)'], sem: ['nao', f.user_id ? 'Odoo desativado' : 'Sem acesso'] }[sit];
+  return '<div class="odoo-cel"><span class="odoo-pill ' + pill[0] + '">' + pill[1] + '</span><span class="odoo-sub">ID Odoo ' + esc(f.id || "?") + '</span><button class="odoo-link" type="button">Gerenciar</button></div>';
 }
 function odooFechar() { const o = document.getElementById("odoo-modal"); if (o) o.remove(); }
 function odooAbrir(uid, username) {
@@ -1936,8 +1978,8 @@ function odooDesenhar(uid) {
   if (l.vinculado) {
     const f = l.funcionario || {};
     b.innerHTML = '<div class="field"><label>Funcionário no Odoo</label><div><strong>' + esc(f.name || "") + '</strong><div class="odoo-sub">' + esc([f.matricula ? "Matrícula " + f.matricula : "Sem matrícula no Odoo", "ID Odoo " + f.id, f.email || "", f.ativo === false ? "funcionário arquivado" : ""].filter(Boolean).join(" · ")) + '</div></div></div>'
-      + '<div class="field"><label>Usuário no Odoo</label>' + (f.user_id
-        ? '<div class="toggle-wrap"><label class="toggle"><input type="checkbox" id="odoo-acesso" ' + (l.acesso ? "checked" : "") + ' aria-label="Acesso ao Odoo"><span class="toggle-slider"></span></label><span class="toggle-label ' + (l.acesso ? "ativo" : "inativo") + '">' + (l.acesso ? "Acesso ao Odoo: Sim" : "Acesso ao Odoo: Não") + '</span></div><div class="odoo-sub" style="margin-top:6px">Login: ' + esc(l.login || "") + '. Ligar ou desligar aqui ativa ou arquiva o usuário no Odoo.</div>'
+      + '<div class="field"><label>Usuário no Odoo' + (f.user_id ? (l.tipo === "portal" ? " · portal (técnico)" : " · interno (licença)") : "") + '</label>' + (f.user_id
+        ? '<div class="toggle-wrap"><label class="toggle"><input type="checkbox" id="odoo-acesso" ' + (l.acesso ? "checked" : "") + ' aria-label="Acesso ao Odoo"><span class="toggle-slider"></span></label><span class="toggle-label ' + (l.acesso ? "ativo" : "inativo") + '">' + (l.acesso ? (l.tipo === "portal" ? "Acesso do técnico: Sim" : "Acesso ao Odoo: Sim") : (l.tipo === "portal" ? "Acesso do técnico: Não" : "Acesso ao Odoo: Não")) + '</span></div><div class="odoo-sub" style="margin-top:6px">Login: ' + esc(l.login || "") + '. Ligar ou desligar aqui ativa ou arquiva o usuário no Odoo.</div>'
         : '<div class="odoo-sub">Este funcionário não tem usuário no Odoo (sem licença). O usuário precisa ser criado no Odoo.</div>') + '</div>'
       + '<div style="margin-top:10px"><button type="button" class="btn-edit" id="odoo-desv">Desvincular</button></div>';
     const cb = document.getElementById("odoo-acesso");
