@@ -1,4 +1,4 @@
-// ── Gestão: viagens, carros, agenda comercial, salas de reunião e banco de horas (ponto) ──
+// ── Gestão: visão do gestor, viagens, carros, agenda, salas, ponto, humor e documentos ──
 // Carregado por index.html depois do script principal; usa esc, rhNorm, rhModalAbrir, rhModalFechar, currentToken.
 const GESTAO_URL = "https://igsoruvlyvydocdfatde.supabase.co/functions/v1/gestao-api";
 let gBoot = null;
@@ -29,7 +29,6 @@ const gSel = (id, opts) => '<select id="gf-' + id + '">' + opts + '</select>';
 const gGrid = html => '<div class="g-grid">' + html + '</div>';
 const gPessoasOpts = (b, sel, vazio) => gOpts(b.pessoas.map(p => [p.id, p.name]), sel, vazio);
 function gMsg(c, msg) { const m = c.querySelector("#g-msg"); if (m) { m.textContent = msg || ""; m.style.display = msg ? "block" : "none"; } }
-function gRecarregar(key) { rhAbrirAba(key); }
 async function gAcao(key, fn, confirmar) {
   if (confirmar && !confirm(confirmar)) return;
   try { await fn(); gRecarregar(key); } catch (e) { alert(e.message); }
@@ -39,10 +38,73 @@ const gBtn = (txt, fn, cls) => '<button type="button" class="' + (cls || "btn-ed
 const gKpi = (n, t) => '<div class="rhx-kpi"><b>' + n + '</b><small>' + esc(t) + '</small></div>';
 const gPill = (cls, t) => '<span class="g-pill ' + cls + '">' + esc(t) + '</span>';
 const gTab = (cols, linhas, vazio) => linhas.length ? '<div class="table-scroll"><table class="admin-table"><thead><tr>' + cols.map(c => '<th>' + c + '</th>').join("") + '</tr></thead><tbody>' + linhas.join("") + '</tbody></table></div>' : '<div class="rh-vazio">' + esc(vazio) + '</div>';
+// ── navegação, filtros vindos da Visão do gestor e utilidades de gráfico ──
+let gFiltro = null, gFA = null;
+function gIr(key, f) { gFiltro = f ? Object.assign({ key }, f) : null; rhAbrirAba(key); }
+function gRecarregar(key) { if (gFA && gFA.key === key) gFiltro = gFA; rhAbrirAba(key); }
+function gChipFiltro(key) { return gFA && gFA.key === key ? '<div class="g-filtro">Filtro ativo: <b>' + esc(gFA.rot) + '</b><button type="button" onclick="gIr(\'' + key + '\')">✕ Limpar filtro</button></div>' : ""; }
+function gDonut(partes, centro) {
+  const tot = partes.reduce((s, p) => s + p.n, 0), R = 42, C = 2 * Math.PI * R; let off = 0;
+  const arcos = tot ? partes.filter(p => p.n > 0).map(p => { const len = p.n / tot * C, a = '<circle cx="60" cy="60" r="' + R + '" fill="none" stroke="' + p.cor + '" stroke-width="16" stroke-dasharray="' + len + ' ' + (C - len) + '" stroke-dashoffset="' + (-off) + '" transform="rotate(-90 60 60)"/>'; off += len; return a; }).join("") : '<circle cx="60" cy="60" r="' + R + '" fill="none" stroke="var(--border)" stroke-width="16"/>';
+  return '<div class="g-donut"><svg viewBox="0 0 120 120" role="img" aria-label="Gráfico">' + arcos + '<text x="60" y="58" text-anchor="middle" font-size="22" font-weight="700" fill="var(--head)">' + (centro != null ? centro : tot) + '</text><text x="60" y="74" text-anchor="middle" font-size="9" fill="var(--muted)">total</text></svg>'
+    + '<div class="g-leg">' + partes.map(p => '<div><i style="background:' + p.cor + '"></i>' + esc(p.rot) + ' <b>' + p.n + '</b></div>').join("") + '</div></div>';
+}
+const gBarra = (rot, n, max, cor, onclick, w) => '<div class="g-hb"' + (onclick ? ' onclick="' + onclick + '" role="button" tabindex="0"' : "") + '><div class="g-hb-l"><span>' + esc(rot) + '</span><b>' + n + '</b></div><div class="g-hb-t"><div style="width:' + (max ? Math.round((w != null ? w : n) / max * 100) : 0) + '%;background:' + cor + '"></div></div></div>';
+function gAbrirArquivo(chamada) {
+  const w = window.open("", "_blank");
+  chamada().then(r => { if (w) w.location = r.url; else window.location = r.url; }).catch(e => { if (w) w.close(); alert(e.message); });
+}
+function gFotoB64(file, maxDim, maxBytes) {
+  maxDim = maxDim || 1600; maxBytes = maxBytes || 850000;
+  return new Promise((ok, no) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let w = img.naturalWidth, h = img.naturalHeight; const m = Math.max(w, h), k = m > maxDim ? maxDim / m : 1; w = Math.round(w * k); h = Math.round(h * k);
+      const cv = document.createElement("canvas"); cv.width = w; cv.height = h; cv.getContext("2d").drawImage(img, 0, 0, w, h);
+      let q = 0.85, b64 = "";
+      for (let i = 0; i < 7; i++) { b64 = cv.toDataURL("image/jpeg", q).split(",")[1]; if (b64.length * 0.75 < maxBytes * 0.95) break; q -= 0.1; }
+      b64.length * 0.75 < maxBytes ? ok(b64) : no(new Error("Foto grande demais."));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); no(new Error("Não foi possível ler a foto. Use uma imagem JPEG ou PNG.")); };
+    img.src = url;
+  });
+}
+function gArquivoB64(file, maxBytes) {
+  if (!file) return Promise.resolve(null);
+  if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)) {
+    if (file.size > maxBytes) return Promise.reject(new Error("PDF maior que " + Math.round(maxBytes / 1000) + " KB."));
+    return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = () => no(new Error("Não foi possível ler o arquivo.")); r.readAsDataURL(file); });
+  }
+  return gFotoB64(file, 1800, maxBytes);
+}
 
 function gestaoAbrir(key, c) {
-  const fn = { viagens: gRenderViagens, carros: gRenderCarros, agenda: gRenderAgenda, salas: gRenderSalas, ponto: gRenderPonto }[key];
+  gFA = gFiltro && gFiltro.key === key ? gFiltro : null; gFiltro = null;
+  const fn = { adm: gRenderAdm, viagens: gRenderViagens, carros: gRenderCarros, agenda: gRenderAgenda, salas: gRenderSalas, ponto: gRenderPonto, humor: gRenderHumor, docs_cert: gRenderDocs }[key];
   return fn(c);
+}
+
+// ───────────── Visão do gestor (ADM) ─────────────
+async function gRenderAdm(c) {
+  const [b, r] = await Promise.all([gBase(), gCall("adm_resumo")]);
+  const v = r.viagens, ca = r.carros, h = r.humor, d = r.docs;
+  const kpi = (n, t, sub, tom, key, f) => '<button type="button" class="g-kpi ' + (tom || "") + '" onclick="gIr(\'' + key + '\'' + (f ? ',' + JSON.stringify(f).replace(/"/g, "&quot;") : "") + ')"><span class="g-kpi-n">' + n + '</span><span class="g-kpi-t">' + esc(t) + '</span><small>' + esc(sub) + '</small><i>→</i></button>';
+  const alertas = ca.lista.length ? ca.lista.map(x => '<div class="g-res" onclick="gIr(\'carros\',{tipo:\'manut\',rot:\'Carros com manutenção próxima ou vencida\'})" role="button" tabindex="0" style="cursor:pointer"><div><b>' + esc(x.placa) + '</b> ' + esc(x.modelo) + '</div>' + gPill(x.alerta === "vencida" ? "bad" : "warn", x.alerta === "vencida" ? "Vencida" : "Próxima") + '</div>').join("") : '<div class="rh-vazio">Nenhum carro com manutenção próxima.</div>';
+  c.innerHTML = '<div class="g-kpis">'
+    + kpi(v.fora, "Passagens fora dos 15 dias", "Viagens que precisam de atenção", v.fora ? "bad" : "ok", "viagens", { tipo: "fora", rot: "Passagens fora dos 15 dias" })
+    + kpi(v.sem, "Viagens sem passagem", "Ainda não registradas", v.sem ? "warn" : "ok", "viagens", { tipo: "sem", rot: "Viagens sem passagem registrada" })
+    + kpi(ca.alertas, "Carros com manutenção", ca.vencidas ? ca.vencidas + " vencida(s)" : "Próximas ou vencidas", ca.vencidas ? "bad" : ca.alertas ? "warn" : "ok", "carros", { tipo: "manut", rot: "Carros com manutenção próxima ou vencida" })
+    + kpi(d.vencidos + d.vencendo, "Documentos a vencer", d.vencidos + " vencido(s) · vencem em 30 dias", d.vencidos ? "bad" : d.vencendo ? "warn" : "ok", "docs_cert", { tipo: "venc", rot: "Documentos vencidos ou a vencer em 30 dias" })
+    + kpi(d.pendentes, "Documentos para validar", "Aguardando o RH", d.pendentes ? "warn" : "ok", "docs_cert", { tipo: "pend", rot: "Documentos aguardando validação" })
+    + kpi(h.media == null ? "—" : h.media.toString().replace(".", ","), "Humor médio hoje", h.respostas + " de " + h.ativos + " responderam" + (h.baixo ? " · " + h.baixo + " abaixo de 3" : ""), h.baixo ? "warn" : "", "humor", h.baixo ? { tipo: "baixo", rot: "Pessoas que marcaram humor baixo hoje" } : null)
+    + kpi(r.agenda.hoje, "Compromissos hoje", r.agenda.semana + " nos próximos 7 dias", "", "agenda")
+    + kpi(r.salas.hoje, "Reuniões em sala hoje", "Sala Cozac e Casa 3", "", "salas")
+    + kpi(ca.em_uso, "Carros em uso agora", r.reservas_carro + " reserva(s) nos próximos 7 dias", "", "carros")
+    + '</div>'
+    + '<div class="g-duas"><div class="admin-card">' + gCabeca("Compras de passagem", gBtn("Abrir viagens", "gIr('viagens')")) + '<div style="padding:14px">' + gDonut([{ n: v.ok, cor: "#1a7f3c", rot: "Dentro dos 15 dias" }, { n: v.fora, cor: "#d93025", rot: "Fora dos 15 dias" }, { n: v.sem, cor: "#e8b800", rot: "Sem passagem" }], v.total) + '</div></div>'
+    + '<div class="admin-card">' + gCabeca("Manutenção de carros", gBtn("Abrir carros", "gIr('carros')")) + '<div style="padding:6px 14px 14px">' + alertas + '</div></div></div>'
+    + '<p class="g-nota">Clique em qualquer cartão para abrir a lista já filtrada. Dados de hoje, ' + gDia(r.hoje) + '.</p>';
 }
 
 // ───────────── Viagens ─────────────
@@ -50,48 +112,55 @@ let gViagens = [], gHojeV = "";
 function gAlertaViagem(v) {
   if (v.passagem_comprada_em) {
     const d = gDiasEntre(v.passagem_comprada_em, v.data_ida);
-    return d >= 15 ? { cls: "ok", t: "Comprada com " + d + " dias" } : { cls: "bad", t: "Comprada com só " + Math.max(d, 0) + " dias" };
+    return d >= 15 ? { cls: "ok", t: "Dentro do prazo", d } : { cls: "bad", t: "Fora do prazo", d: Math.max(d, 0) };
   }
   const d = gDiasEntre(gHojeV, v.data_ida);
-  if (d < 0) return { cls: "mute", t: "Passagem não registrada" };
-  if (d < 15) return { cls: "bad", t: "Sem passagem · ida em " + d + " dias" };
-  return { cls: "warn", t: "Não comprada · " + (d - 15) + " dias para o prazo" };
+  if (d < 0) return { cls: "mute", t: "Não registrada", d: null };
+  if (d < 15) return { cls: "bad", t: "Sem passagem (atrasado)", d: null };
+  return { cls: "warn", t: "Sem passagem", d: null };
 }
 async function gRenderViagens(c) {
   const [b, r] = await Promise.all([gBase(), gCall("viagem_listar")]);
   gViagens = r.viagens; gHojeV = r.hoje;
   const fut = gViagens.filter(v => v.data_ida >= gHojeV);
-  const bad = fut.filter(v => gAlertaViagem(v).cls === "bad").length;
+  const comp = gViagens.filter(v => v.passagem_comprada_em);
+  const dentro = comp.filter(v => gAlertaViagem(v).cls === "ok").length, fora = comp.filter(v => gAlertaViagem(v).cls === "bad").length;
   const semP = fut.filter(v => !v.passagem_comprada_em).length;
   const gasto = gViagens.reduce((s, v) => s + Number(v.passagem_valor || 0) + Number(v.hotel_valor || 0) + Number(v.carro_valor || 0), 0);
-  const lin = gViagens.map(v => {
+  let lista = gViagens;
+  if (gFA && gFA.tipo === "fora") lista = fut.filter(v => gAlertaViagem(v).cls === "bad");
+  if (gFA && gFA.tipo === "sem") lista = fut.filter(v => !v.passagem_comprada_em);
+  const lin = lista.map(v => {
     const a = gAlertaViagem(v);
-    return '<tr><td><strong>' + esc(v.nome) + '</strong></td><td>' + esc(v.destino) + (v.motivo ? '<div class="adm-nome">' + esc(v.motivo) + '</div>' : '') + '</td><td>' + gDia(v.data_ida) + (v.data_volta ? ' a ' + gDia(v.data_volta) : '') + '</td>'
-      + '<td>' + gPill(a.cls, a.t) + '<div class="adm-nome">' + (v.passagem_comprada_em ? 'Compra em ' + gDia(v.passagem_comprada_em) + ' · ' + gMoney(v.passagem_valor) : '') + '</div></td>'
-      + '<td>' + (v.hotel_nome ? esc(v.hotel_nome) + '<div class="adm-nome">' + gDM(v.hotel_checkin) + ' a ' + gDM(v.hotel_checkout) + ' · ' + gMoney(v.hotel_valor) + '</div>' : '<span class="adm-nome">—</span>') + '</td>'
-      + '<td>' + (v.carro_locadora ? esc(v.carro_locadora) + '<div class="adm-nome">' + gDM(v.carro_retirada) + ' a ' + gDM(v.carro_devolucao) + ' · ' + gMoney(v.carro_valor) + '</div>' : '<span class="adm-nome">—</span>') + '</td>'
+    return '<tr><td><strong>' + esc(v.nome) + '</strong></td><td>' + esc(v.companhia || "—") + '</td><td>' + esc(v.destino) + (v.motivo ? '<div class="adm-nome">' + esc(v.motivo) + '</div>' : '') + '</td><td>' + esc(v.escalas || "—") + '</td>'
+      + '<td>' + gDia(v.data_ida) + '</td><td>' + (v.data_volta ? gDia(v.data_volta) : "—") + '</td>'
+      + '<td>' + (v.passagem_comprada_em ? gDia(v.passagem_comprada_em) + (v.passagem_comprada_hora ? " " + esc(v.passagem_comprada_hora) : "") : "—") + '</td>'
+      + '<td>' + (a.d == null ? "—" : a.d) + '</td><td>' + gPill(a.cls, a.t) + '</td><td>' + (v.passagem_valor != null ? gMoney(v.passagem_valor) : "—") + '</td>'
       + '<td>' + gBtn("Editar", "gViagemForm('" + v.id + "')") + ' ' + gBtn("Cancelar", "gViagemCancelar('" + v.id + "')", "btn-delete") + '</td></tr>';
   });
-  c.innerHTML = '<div class="rhx-kpis">' + gKpi(fut.length, "Próximas viagens") + gKpi(bad, "Passagem fora dos 15 dias") + gKpi(semP, "Sem passagem registrada") + gKpi(gMoney(gasto), "Total lançado") + '</div>'
-    + '<div class="admin-card">' + gCabeca("Viagens", gBtn("+ Nova viagem", "gViagemForm()", "btn-add")) + '<p class="g-nota">Verde: passagem comprada com 15 dias ou mais de antecedência. Vermelho: menos de 15 dias.</p>'
-    + gTab(["Pessoa", "Destino", "Datas", "Passagem", "Hotel", "Carro", ""], lin, "Nenhuma viagem lançada.") + '</div>';
+  c.innerHTML = '<div class="g-duas"><div class="admin-card">' + gCabeca("Compras de passagem") + '<div style="padding:14px">' + gDonut([{ n: dentro, cor: "#1a7f3c", rot: "Dentro dos 15 dias" }, { n: fora, cor: "#d93025", rot: "Fora dos 15 dias" }, { n: semP, cor: "#e8b800", rot: "Futuras sem passagem" }], comp.length + semP) + '</div></div>'
+    + '<div class="rhx-kpis g-k2">' + gKpi(fut.length, "Próximas viagens") + gKpi(fora, "Compradas fora dos 15 dias") + gKpi(semP, "Sem passagem registrada") + gKpi(gMoney(gasto), "Total lançado") + '</div></div>'
+    + '<div class="admin-card">' + gCabeca(r.viagens.length && !b.gestor ? "Minhas viagens" : "Viagens", gBtn("+ Nova viagem", "gViagemForm()", "btn-add")) + gChipFiltro("viagens")
+    + '<p class="g-nota">' + (b.gestor ? "Visão gestor: todas as viagens." : "Você vê só as suas viagens.") + ' Verde: passagem comprada com 15 dias ou mais de antecedência. Vermelho: menos de 15 dias.</p>'
+    + gTab(["Quem", "Companhia", "Destino", "Escalas", "Ida", "Volta", "Compra", "Antecedência (dias)", "Prazo", "Valor", ""], lin, "Nenhuma viagem lançada.") + '</div>';
 }
 async function gViagemForm(id) {
   const b = await gBase(), v = id ? gViagens.find(x => x.id === id) : {};
   const corpo = gGrid(
-    gF("pessoa", "Quem viaja", gSel("pessoa", gPessoasOpts(b, v.pessoa_id, "Escolha…")))
+    (b.gestor ? gF("pessoa", "Quem viaja", gSel("pessoa", gPessoasOpts(b, v.pessoa_id, "Escolha…"))) : "")
     + gF("destino", "Destino", gIn("destino", "text", v.destino, 'maxlength="120"'))
     + gF("motivo", "Motivo", gIn("motivo", "text", v.motivo, 'maxlength="200"'), true)
     + gF("ida", "Ida", gIn("ida", "date", v.data_ida)) + gF("volta", "Volta", gIn("volta", "date", v.data_volta))
     + '<h4 class="g-h full">Passagem</h4>'
-    + gF("pcomp", "Comprada em", gIn("pcomp", "date", v.passagem_comprada_em)) + gF("pval", "Valor (R$)", gIn("pval", "text", v.passagem_valor, 'inputmode="decimal"'))
-    + gF("pobs", "Companhia / localizador", gIn("pobs", "text", v.passagem_obs, 'maxlength="200"'), true)
+    + gF("cia", "Companhia", gIn("cia", "text", v.companhia, 'maxlength="80" placeholder="LATAM, GOL, Azul…"')) + gF("esc", "Escalas (aeroportos)", gIn("esc", "text", v.escalas, 'maxlength="120" placeholder="Ex.: GRU, CWB"'))
+    + gF("pcomp", "Comprada em (dia)", gIn("pcomp", "date", v.passagem_comprada_em)) + gF("phora", "Comprada às", gIn("phora", "time", v.passagem_comprada_hora))
+    + gF("pval", "Valor (R$)", gIn("pval", "text", v.passagem_valor, 'inputmode="decimal"')) + gF("pobs", "Localizador / observação", gIn("pobs", "text", v.passagem_obs, 'maxlength="200"'))
     + '<h4 class="g-h full">Hotel</h4>'
     + gF("hnome", "Hotel", gIn("hnome", "text", v.hotel_nome, 'maxlength="120"'), true) + gF("hin", "Check-in", gIn("hin", "date", v.hotel_checkin)) + gF("hout", "Check-out", gIn("hout", "date", v.hotel_checkout)) + gF("hval", "Valor (R$)", gIn("hval", "text", v.hotel_valor, 'inputmode="decimal"'))
     + '<h4 class="g-h full">Carro alugado</h4>'
     + gF("cloc", "Locadora", gIn("cloc", "text", v.carro_locadora, 'maxlength="120"'), true) + gF("cret", "Retirada", gIn("cret", "date", v.carro_retirada)) + gF("cdev", "Devolução", gIn("cdev", "date", v.carro_devolucao)) + gF("cval", "Valor (R$)", gIn("cval", "text", v.carro_valor, 'inputmode="decimal"')));
   rhModalAbrir(id ? "Editar viagem" : "Nova viagem", corpo, "Salvar", async () => {
-    await gCall("viagem_salvar", { campos: { id, pessoa_id: gV("pessoa"), destino: gV("destino"), motivo: gV("motivo"), data_ida: gV("ida"), data_volta: gV("volta"), passagem_comprada_em: gV("pcomp"), passagem_valor: gV("pval"), passagem_obs: gV("pobs"), hotel_nome: gV("hnome"), hotel_checkin: gV("hin"), hotel_checkout: gV("hout"), hotel_valor: gV("hval"), carro_locadora: gV("cloc"), carro_retirada: gV("cret"), carro_devolucao: gV("cdev"), carro_valor: gV("cval") } });
+    await gCall("viagem_salvar", { campos: { id, pessoa_id: gV("pessoa"), destino: gV("destino"), motivo: gV("motivo"), data_ida: gV("ida"), data_volta: gV("volta"), companhia: gV("cia"), escalas: gV("esc"), passagem_comprada_em: gV("pcomp"), passagem_comprada_hora: gV("phora"), passagem_valor: gV("pval"), passagem_obs: gV("pobs"), hotel_nome: gV("hnome"), hotel_checkin: gV("hin"), hotel_checkout: gV("hout"), hotel_valor: gV("hval"), carro_locadora: gV("cloc"), carro_retirada: gV("cret"), carro_devolucao: gV("cdev"), carro_valor: gV("cval") } });
     gRecarregar("viagens");
   });
 }
@@ -101,6 +170,15 @@ function gViagemCancelar(id) { gAcao("viagens", () => gCall("viagem_cancelar", {
 let gCarros = null;
 const G_TIPO_CARRO = { combustao: "Combustão", eletrico: "Elétrico", hibrido: "Híbrido" };
 const G_TIPO_REG = { manutencao: "Manutenção", carregamento: "Carregamento", combustivel: "Combustível" };
+const G_LADOS = [["frente", "Frente"], ["traseira", "Traseira"], ["esquerda", "Lateral esquerda"], ["direita", "Lateral direita"], ["painel", "Painel central"]];
+function gManut(v, hoje) {
+  const d = v.proxima_manutencao_data ? gDiasEntre(hoje, v.proxima_manutencao_data) : null;
+  const kr = v.proxima_manutencao_km != null && v.km_atual != null ? v.proxima_manutencao_km - v.km_atual : null;
+  if ((d !== null && d < 0) || (kr !== null && kr < 0)) return { cls: "bad", t: "Manutenção vencida", d, kr };
+  if ((d !== null && d <= 30) || (kr !== null && kr <= 1000)) return { cls: "warn", t: "Manutenção próxima", d, kr };
+  if (d === null && kr === null) return { cls: "mute", t: "Sem manutenção prevista", d, kr };
+  return { cls: "ok", t: "Manutenção em dia", d, kr };
+}
 async function gRenderCarros(c) {
   const [b, r] = await Promise.all([gBase(), gCall("carro_listar")]);
   gCarros = r;
@@ -110,28 +188,49 @@ async function gRenderCarros(c) {
     const uso = rs.find(x => x.inicio <= agora && x.fim >= agora);
     if (uso) return gPill("bad", "Em uso: " + uso.nome + " até " + gDH(uso.fim));
     const prox = rs.find(x => x.inicio > agora);
-    return gPill("ok", "Livre") + (prox ? '<div class="adm-nome">Próxima: ' + esc(prox.nome) + ' em ' + gDH(prox.inicio) + '</div>' : "");
+    return gPill("ok", "Livre") + (prox ? '<div class="adm-nome">Próxima reserva: ' + esc(prox.nome) + ' em ' + gDH(prox.inicio) + '</div>' : "");
   };
-  const cards = r.veiculos.map(v => '<div class="g-card"><div class="g-card-t"><strong>' + esc(v.placa) + '</strong>' + gPill("mute", G_TIPO_CARRO[v.tipo]) + '</div><div>' + esc(v.modelo) + '</div>'
-    + '<div class="adm-nome">' + (v.responsavel ? 'Usuário alocado: ' + esc(v.responsavel) : 'Sem usuário alocado') + '</div><div>' + status(v) + '</div>'
-    + '<div class="g-card-b">' + gBtn("Reservar", "gCarroReservar('" + v.id + "')") + gBtn("Alocar", "gCarroAlocar('" + v.id + "')") + gBtn("Lançar nota", "gCarroRegistro('" + v.id + "')") + gBtn("Editar", "gCarroForm('" + v.id + "')") + '</div></div>').join("");
+  let veic = r.veiculos;
+  if (gFA && gFA.tipo === "manut") veic = veic.filter(v => ["bad", "warn"].includes(gManut(v, r.hoje).cls));
+  const cards = veic.map(v => {
+    const m = gManut(v, r.hoje);
+    const prox = [v.proxima_manutencao_data ? gDia(v.proxima_manutencao_data) + (m.d != null ? " (" + (m.d < 0 ? "há " + (-m.d) + " dias" : "em " + m.d + " dias") + ")" : "") : "", v.proxima_manutencao_km != null ? v.proxima_manutencao_km.toLocaleString("pt-BR") + " km" + (m.kr != null ? " (" + (m.kr < 0 ? "passou " + (-m.kr).toLocaleString("pt-BR") : "faltam " + m.kr.toLocaleString("pt-BR")) + ")" : "") : ""].filter(Boolean).join(" · ");
+    return '<div class="g-card"><div class="g-card-t"><strong>' + esc(v.placa) + '</strong>' + gPill("mute", G_TIPO_CARRO[v.tipo]) + '</div><div><b>' + esc(v.modelo) + '</b>' + (v.ano_fabricacao ? ' · ' + v.ano_fabricacao : '') + '</div>'
+      + '<div class="adm-nome">' + (v.renavam ? 'Renavam ' + esc(v.renavam) + ' · ' : '') + (v.km_atual != null ? v.km_atual.toLocaleString("pt-BR") + ' km' : 'km não informado') + '</div>'
+      + '<div class="adm-nome">' + (v.responsavel ? 'Usuário alocado: ' + esc(v.responsavel) : 'Sem usuário alocado') + '</div><div>' + status(v) + '</div>'
+      + '<div>' + gPill(m.cls, m.t) + (prox ? '<div class="adm-nome">Próxima: ' + prox + '</div>' : "") + '</div>'
+      + '<div class="g-card-b">' + gBtn("Reservar", "gCarroReservar('" + v.id + "')") + gBtn("Checklist de retirada", "gCarroChecklist('" + v.id + "')") + gBtn("Lançar nota", "gCarroRegistro('" + v.id + "')")
+      + (v.tem_crlv ? gBtn("Ver CRLV", "gCarroCrlv('" + v.id + "')") : "") + (b.gestor ? gBtn("Alocar", "gCarroAlocar('" + v.id + "')") + gBtn("Editar", "gCarroForm('" + v.id + "')") : "") + '</div></div>';
+  }).join("");
   const nomeCarro = id => { const v = r.veiculos.find(x => x.id === id); return v ? v.placa : "—"; };
-  const linR = r.reservas.filter(x => x.fim >= agora).map(x => '<tr><td><strong>' + esc(nomeCarro(x.veiculo_id)) + '</strong></td><td>' + esc(x.nome) + '</td><td>' + gDH(x.inicio) + ' até ' + gDH(x.fim) + '</td><td>' + esc(x.motivo || "") + '</td><td>' + gBtn("Cancelar", "gCarroCancelarReserva('" + x.id + "')", "btn-delete") + '</td></tr>');
+  const podeCancelar = pid => b.gestor || pid === r.employeeId;
+  const linR = r.reservas.filter(x => x.fim >= agora).map(x => '<tr><td><strong>' + esc(nomeCarro(x.veiculo_id)) + '</strong></td><td>' + esc(x.nome) + '</td><td>' + gDH(x.inicio) + '</td><td>' + gDH(x.fim) + '</td><td>' + esc(x.motivo || "") + '</td><td>' + (podeCancelar(x.pessoa_id) ? gBtn("Cancelar", "gCarroCancelarReserva('" + x.id + "')", "btn-delete") : "") + '</td></tr>');
+  const linC = r.checklists.map(x => '<tr><td>' + gDH(x.criado_em) + '</td><td><strong>' + esc(nomeCarro(x.veiculo_id)) + '</strong></td><td>' + esc(x.nome) + '</td><td>' + (x.tipo === "devolucao" ? "Devolução" : "Retirada") + '</td><td>' + x.km.toLocaleString("pt-BR") + ' km</td><td>' + G_LADOS.map(l => '<button type="button" class="g-foto" onclick="gVerFoto(\'' + x.id + "','" + l[0] + '\')">' + l[1].replace("Lateral ", "Lat. ") + '</button>').join("") + '</td><td>' + esc(x.obs || "") + '</td></tr>');
   const linG = r.registros.map(x => '<tr><td>' + gDia(x.data) + '</td><td><strong>' + esc(nomeCarro(x.veiculo_id)) + '</strong></td><td>' + G_TIPO_REG[x.tipo] + '</td><td>' + esc(x.nome || "—") + '</td><td>' + gMoney(x.valor) + '</td><td>' + (x.km != null ? x.km.toLocaleString("pt-BR") + " km" : "—") + '</td><td>' + (x.quantidade != null ? Number(x.quantidade).toLocaleString("pt-BR") + (x.tipo === "carregamento" ? " kWh" : x.tipo === "combustivel" ? " L" : "") : "—") + '</td><td>' + esc(x.descricao || "") + '</td><td>' + (x.tem_nota ? gBtn("Ver foto", "gCarroNota('" + x.id + "')") : '<span class="adm-nome">sem foto</span>') + ' ' + gBtn("Cancelar", "gCarroCancelarRegistro('" + x.id + "')", "btn-delete") + '</td></tr>');
-  c.innerHTML = '<div class="admin-card">' + gCabeca("Carros da empresa", gBtn("+ Novo carro", "gCarroForm()", "btn-add")) + (cards ? '<div class="g-cards">' + cards + '</div>' : '<div class="rh-vazio">Nenhum carro cadastrado. Use "+ Novo carro".</div>') + '</div>'
-    + '<div class="admin-card">' + gCabeca("Reservas") + gTab(["Carro", "Quem", "Período", "Motivo", ""], linR, "Nenhuma reserva futura.") + '</div>'
-    + '<div class="admin-card">' + gCabeca("Manutenção, carregamento e combustível") + gTab(["Data", "Carro", "Tipo", "Quem", "Valor", "Km", "Qtd.", "Descrição", ""], linG, "Nenhum lançamento ainda.") + '</div>';
+  c.innerHTML = '<div class="admin-card">' + gCabeca(b.gestor ? "Carros da empresa" : "Carros da empresa · minha visão", b.gestor ? gBtn("+ Novo carro", "gCarroForm()", "btn-add") : "") + gChipFiltro("carros")
+    + '<p class="g-nota">' + (b.gestor ? "Visão gestor: frota, manutenção e todos os lançamentos." : "Reserve um carro, faça o checklist na retirada e lance as suas notas. Você vê só o que é seu.") + '</p>'
+    + (cards ? '<div class="g-cards">' + cards + '</div>' : '<div class="rh-vazio">Nenhum carro ' + (gFA ? "com esse filtro" : "cadastrado" + (b.gestor ? '. Use "+ Novo carro"' : "")) + '.</div>') + '</div>'
+    + '<div class="admin-card">' + gCabeca("Próximas reservas") + gTab(["Carro", "Quem", "Retirada", "Devolução", "Motivo", ""], linR, "Nenhuma reserva futura.") + '</div>'
+    + '<div class="admin-card">' + gCabeca(b.gestor ? "Checklists de retirada" : "Meus checklists") + gTab(["Data", "Carro", "Quem", "Tipo", "Km", "Fotos", "Observação"], linC, "Nenhum checklist ainda.") + '</div>'
+    + '<div class="admin-card">' + gCabeca(b.gestor ? "Manutenção, carregamento e combustível" : "Meus lançamentos") + gTab(["Data", "Carro", "Tipo", "Quem", "Valor", "Km", "Qtd.", "Descrição", ""], linG, "Nenhum lançamento ainda.") + '</div>';
 }
 function gCarroForm(id) {
   const v = id ? gCarros.veiculos.find(x => x.id === id) : {};
   rhModalAbrir(id ? "Editar carro" : "Novo carro", gGrid(
     gF("placa", "Placa", gIn("placa", "text", v.placa, 'maxlength="10" style="text-transform:uppercase"')) + gF("modelo", "Modelo", gIn("modelo", "text", v.modelo, 'maxlength="80"'))
+    + gF("ano", "Ano de fabricação", gIn("ano", "number", v.ano_fabricacao, 'min="1990" max="2100" inputmode="numeric"')) + gF("renavam", "Renavam", gIn("renavam", "text", v.renavam, 'maxlength="20" inputmode="numeric"'))
     + gF("tipo", "Tipo", gSel("tipo", gOpts(Object.entries(G_TIPO_CARRO), v.tipo || "combustao"))) + gF("obs", "Observação", gIn("obs", "text", v.obs, 'maxlength="200"'))
+    + '<h4 class="g-h full">Próxima manutenção (gera alerta 30 dias / 1.000 km antes)</h4>'
+    + gF("pmd", "Data prevista", gIn("pmd", "date", v.proxima_manutencao_data)) + gF("pmk", "Km previsto", gIn("pmk", "number", v.proxima_manutencao_km, 'min="0" inputmode="numeric"'))
+    + gF("crlv", "Documento do carro (CRLV) · PDF ou foto" + (v.tem_crlv ? " — já enviado, envie outro para trocar" : ""), '<input id="gf-crlv" type="file" accept="application/pdf,image/*">', true)
     + (id ? '<div class="g-f full">' + gBtn("Tirar este carro da lista", "gCarroDesativar('" + id + "')", "btn-delete") + '</div>' : "")), "Salvar", async () => {
-    await gCall("carro_salvar", { campos: { id, placa: gV("placa"), modelo: gV("modelo"), tipo: gV("tipo"), obs: gV("obs") } });
+    const crlv_b64 = await gArquivoB64(document.getElementById("gf-crlv").files[0], 1500000);
+    await gCall("carro_salvar", { campos: { id, placa: gV("placa"), modelo: gV("modelo"), tipo: gV("tipo"), obs: gV("obs"), ano_fabricacao: gV("ano"), renavam: gV("renavam"), proxima_manutencao_data: gV("pmd"), proxima_manutencao_km: gV("pmk"), crlv_b64 } });
     gRecarregar("carros");
   });
 }
+function gCarroCrlv(id) { gAbrirArquivo(() => gCall("carro_crlv_url", { id })); }
+function gVerFoto(id, lado) { gAbrirArquivo(() => gCall("carro_checklist_foto_url", { id, lado })); }
 function gCarroDesativar(id) { if (!confirm("Tirar este carro da lista? O histórico fica guardado.")) return; rhModalFechar(); gAcao("carros", () => gCall("carro_desativar", { id })); }
 async function gCarroAlocar(id) {
   const b = await gBase(), v = gCarros.veiculos.find(x => x.id === id);
@@ -142,28 +241,31 @@ async function gCarroAlocar(id) {
 async function gCarroReservar(id) {
   const b = await gBase(), v = gCarros.veiculos.find(x => x.id === id), hoje = gHoje();
   rhModalAbrir("Reservar " + v.placa, gGrid(
-    gF("pessoa", "Quem vai usar", gSel("pessoa", gPessoasOpts(b, b.employeeId, "Escolha…")), true)
+    (b.gestor ? gF("pessoa", "Quem vai usar", gSel("pessoa", gPessoasOpts(b, b.employeeId, "Escolha…")), true) : "")
     + gF("ini", "Retirada", gIn("ini", "datetime-local", hoje + "T08:00")) + gF("fim", "Devolução", gIn("fim", "datetime-local", hoje + "T18:00"))
     + gF("motivo", "Motivo", gIn("motivo", "text", "", 'maxlength="200"'), true)), "Reservar", async () => {
-    await gCall("carro_reservar", { veiculo_id: id, pessoa_id: gV("pessoa"), inicio: gParaIso(gV("ini")), fim: gParaIso(gV("fim")), motivo: gV("motivo") }); gRecarregar("carros");
+    await gCall("carro_reservar", { veiculo_id: id, pessoa_id: gV("pessoa") || undefined, inicio: gParaIso(gV("ini")), fim: gParaIso(gV("fim")), motivo: gV("motivo") }); gRecarregar("carros");
   });
 }
 function gCarroCancelarReserva(id) { gAcao("carros", () => gCall("carro_cancelar_reserva", { id }), "Cancelar esta reserva?"); }
 function gCarroCancelarRegistro(id) { gAcao("carros", () => gCall("carro_registro_cancelar", { id }), "Cancelar este lançamento?"); }
-async function gCarroNota(id) { try { const r = await gCall("carro_nota_url", { id }); window.open(r.url, "_blank", "noopener"); } catch (e) { alert(e.message); } }
-function gFotoB64(file) {
-  return new Promise((ok, no) => {
-    const img = new Image(), url = URL.createObjectURL(file);
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      let w = img.naturalWidth, h = img.naturalHeight; const m = Math.max(w, h), k = m > 1600 ? 1600 / m : 1; w = Math.round(w * k); h = Math.round(h * k);
-      const cv = document.createElement("canvas"); cv.width = w; cv.height = h; cv.getContext("2d").drawImage(img, 0, 0, w, h);
-      let q = 0.85, b64 = "";
-      for (let i = 0; i < 6; i++) { b64 = cv.toDataURL("image/jpeg", q).split(",")[1]; if (b64.length * 0.75 < 850000) break; q -= 0.12; }
-      b64.length * 0.75 < 900000 ? ok(b64) : no(new Error("Foto grande demais."));
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); no(new Error("Não foi possível ler a foto. Use uma imagem JPEG ou PNG.")); };
-    img.src = url;
+async function gCarroNota(id) { gAbrirArquivo(() => gCall("carro_nota_url", { id })); }
+async function gCarroChecklist(id) {
+  const b = await gBase(), v = gCarros.veiculos.find(x => x.id === id);
+  rhModalAbrir("Checklist · " + v.placa, gGrid(
+    gF("tipo", "Momento", gSel("tipo", gOpts([["retirada", "Retirada"], ["devolucao", "Devolução"]], "retirada"))) + gF("km", "Km do painel", gIn("km", "number", "", 'min="0" inputmode="numeric" placeholder="' + (v.km_atual != null ? "último: " + v.km_atual : "") + '"'))
+    + '<h4 class="g-h full">Fotos (obrigatórias)</h4>'
+    + G_LADOS.map(l => gF("f-" + l[0], l[1], '<input id="gf-f-' + l[0] + '" type="file" accept="image/*" capture="environment">')).join("")
+    + gF("obs", "Observações (avarias, limpeza, combustível)", gIn("obs", "text", "", 'maxlength="400"'), true)), "Salvar checklist", async () => {
+    if (!gV("km")) throw new Error("Informe o km do painel.");
+    const fotos = {};
+    for (const l of G_LADOS) {
+      const f = document.getElementById("gf-f-" + l[0]).files[0];
+      if (!f) throw new Error("Falta a foto: " + l[1].toLowerCase() + ".");
+      fotos[l[0]] = await gFotoB64(f, 1280, 550000);
+    }
+    await gCall("carro_checklist_criar", { veiculo_id: id, tipo: gV("tipo"), km: gV("km"), obs: gV("obs"), fotos });
+    gRecarregar("carros");
   });
 }
 async function gCarroRegistro(id) {
@@ -172,53 +274,81 @@ async function gCarroRegistro(id) {
   rhModalAbrir("Lançar nota · " + v.placa, gGrid(
     gF("tipo", "O que foi", gSel("tipo", gOpts(tipos, tipos[0][0]))) + gF("data", "Data", gIn("data", "date", gHoje()))
     + gF("valor", "Valor (R$)", gIn("valor", "text", "", 'inputmode="decimal"')) + gF("km", "Km do painel", gIn("km", "number", "", 'min="0" inputmode="numeric"'))
-    + gF("qtd", "Litros ou kWh", gIn("qtd", "text", "", 'inputmode="decimal"')) + gF("pessoa", "Quem lançou", gSel("pessoa", gPessoasOpts(b, b.employeeId, "—")))
+    + gF("qtd", "Litros ou kWh", gIn("qtd", "text", "", 'inputmode="decimal"')) + (b.gestor ? gF("pessoa", "Quem lançou", gSel("pessoa", gPessoasOpts(b, b.employeeId, "—"))) : "")
     + gF("desc", "Descrição", gIn("desc", "text", "", 'maxlength="200" placeholder="Posto, oficina, serviço"'), true)
+    + '<h4 class="g-h full">Se for manutenção: quando é a próxima?</h4>'
+    + gF("pd", "Próxima manutenção (data)", gIn("pd", "date", "")) + gF("pk", "Próxima manutenção (km)", gIn("pk", "number", "", 'min="0" inputmode="numeric"'))
     + gF("foto", "Foto da nota", '<input id="gf-foto" type="file" accept="image/*">', true)), "Salvar", async () => {
     const f = document.getElementById("gf-foto").files[0];
-    const nota_b64 = f ? await gFotoB64(f) : null;
-    await gCall("carro_registro_criar", { veiculo_id: id, tipo: gV("tipo"), data: gV("data"), valor: gV("valor"), km: gV("km"), quantidade: gV("qtd"), pessoa_id: gV("pessoa"), descricao: gV("desc"), nota_b64 });
+    const nota_b64 = f ? await gFotoB64(f, 1600, 850000) : null;
+    await gCall("carro_registro_criar", { veiculo_id: id, tipo: gV("tipo"), data: gV("data"), valor: gV("valor"), km: gV("km"), quantidade: gV("qtd"), pessoa_id: gV("pessoa") || undefined, descricao: gV("desc"), proxima_data: gV("pd"), proxima_km: gV("pk"), nota_b64 });
     gRecarregar("carros");
   });
 }
 
-// ───────────── Agenda comercial ─────────────
-let gAgSemana = null, gAgVendedor = "", gAgEventos = [];
+// ───────────── Agenda comercial (calendário do mês, como no Outlook) ─────────────
+let gAgMes = null, gAgVendedor = "", gAgEventos = [], gAgPart = [];
 const G_TIPO_AG = { visita: "Visita", reuniao: "Reunião", ligacao: "Ligação", feira: "Feira", outro: "Outro" };
-const gSegunda = iso => { const d = new Date(iso + "T12:00:00Z"), w = (d.getUTCDay() + 6) % 7; return gSomaDias(iso, -w); };
+const G_MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const gDiaSem = iso => new Date(iso + "T12:00:00Z").getUTCDay();
+const gDiaLocal = iso => gParaInput(iso).slice(0, 10);
 async function gRenderAgenda(c) {
   const b = await gBase();
-  if (!gAgSemana) gAgSemana = gSegunda(gHoje());
-  const de = gParaIso(gAgSemana + "T00:00"), ate = gParaIso(gSomaDias(gAgSemana, 7) + "T00:00");
-  const r = await gCall("agenda_listar", { de, ate, pessoa_id: gAgVendedor || undefined });
+  if (!gAgMes) gAgMes = gHoje().slice(0, 7) + "-01";
+  const primeiro = gAgMes, ini = gSomaDias(primeiro, -gDiaSem(primeiro));
+  const dias = []; for (let i = 0; i < 42; i++) dias.push(gSomaDias(ini, i));
+  const r = await gCall("agenda_listar", { de: gParaIso(ini + "T00:00"), ate: gParaIso(gSomaDias(ini, 42) + "T00:00"), pessoa_id: gAgVendedor || undefined });
   gAgEventos = r.eventos;
-  const hoje = gHoje(), dias = [];
-  for (let i = 0; i < 7; i++) dias.push(gSomaDias(gAgSemana, i));
-  const NOMES = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
-  const col = (d, i) => {
-    const evs = gAgEventos.filter(e => gParaInput(e.inicio).slice(0, 10) <= d && gParaInput(e.fim).slice(0, 10) >= d);
-    return '<div class="g-dia' + (d === hoje ? " hoje" : "") + '"><div class="g-dia-t">' + NOMES[i] + " " + gDM(d) + '</div>' + (evs.length ? evs.map(e => '<button type="button" class="g-ev g-ev-' + e.tipo + '" onclick="gAgendaForm(\'' + e.id + '\')"><b>' + gHora(e.inicio) + '</b> ' + esc(e.titulo) + (e.cliente ? '<span>' + esc(e.cliente) + '</span>' : '') + (r.todos ? '<span>' + esc(e.nome) + '</span>' : '') + '</button>').join("") : '<div class="adm-nome">Livre</div>') + '</div>';
+  const hoje = gHoje(), mesAtual = primeiro.slice(0, 7);
+  const evDia = d => gAgEventos.filter(e => gDiaLocal(e.inicio) <= d && gDiaLocal(e.fim) >= d);
+  const celula = d => {
+    const evs = evDia(d), fora = d.slice(0, 7) !== mesAtual;
+    const chips = evs.slice(0, 3).map(e => { const cont = gDiaLocal(e.inicio) < d; return '<button type="button" class="g-ev g-ev-' + e.tipo + '" onclick="event.stopPropagation();gAgendaForm(\'' + e.id + '\')" title="' + esc(e.titulo) + '">' + (cont ? "↳ " : "<b>" + gHora(e.inicio) + "</b> ") + esc(e.titulo) + (r.todos ? '<span>' + esc(e.nome) + '</span>' : '') + '</button>'; }).join("");
+    return '<div class="g-mdia' + (fora ? " fora" : "") + (d === hoje ? " hoje" : "") + '" onclick="gAgendaForm(null,\'' + d + '\')"><div class="g-mdia-n">' + Number(d.slice(8)) + '</div>' + chips + (evs.length > 3 ? '<button type="button" class="g-mais" onclick="event.stopPropagation();gAgDia(\'' + d + '\')">+' + (evs.length - 3) + ' mais</button>' : "") + '</div>';
   };
-  c.innerHTML = '<div class="admin-card">' + gCabeca("Agenda comercial", '<span class="rhx-seg"><button type="button" onclick="gAgNav(-7)" aria-label="Semana anterior">‹</button><button type="button" onclick="gAgNav(0)">Hoje</button><button type="button" onclick="gAgNav(7)" aria-label="Próxima semana">›</button></span>'
-    + (r.todos ? '<select class="adm-sel" aria-label="Vendedor" onchange="gAgVendedor=this.value;gRecarregar(\'agenda\')">' + gPessoasOpts(b, gAgVendedor, "Todos os vendedores") + '</select>' : "") + gBtn("+ Novo compromisso", "gAgendaForm()", "btn-add"))
-    + '<p class="g-nota">Semana de ' + gDia(gAgSemana) + ' a ' + gDia(gSomaDias(gAgSemana, 6)) + (r.todos ? "" : ". Você vê apenas a sua agenda.") + '</p><div class="g-semana">' + dias.map(col).join("") + '</div></div>';
+  const [ano, mes] = primeiro.split("-").map(Number);
+  c.innerHTML = '<div class="admin-card">' + gCabeca("Agenda comercial", '<span class="rhx-seg"><button type="button" onclick="gAgNav(-1)" aria-label="Mês anterior">‹</button><button type="button" onclick="gAgNav(0)">Hoje</button><button type="button" onclick="gAgNav(1)" aria-label="Próximo mês">›</button></span>'
+    + (r.todos ? '<select class="adm-sel" aria-label="Vendedor" onchange="gAgVendedor=this.value;gRecarregar(\'agenda\')">' + gOpts(b.vendedores.map(p => [p.id, p.name]), gAgVendedor, "Todos os vendedores") + '</select>' : "") + gBtn("+ Novo compromisso", "gAgendaForm()", "btn-add"))
+    + '<p class="g-nota"><b class="g-mes-t">' + G_MESES[mes - 1] + " de " + ano + '</b> · ' + (r.todos ? "Visão gestor: todos os vendedores. Clique num dia para lançar." : "Você vê a sua agenda. Clique num dia para lançar um compromisso.") + ' Os compromissos também vão para o Outlook.</p>'
+    + '<div class="g-mes"><div class="g-mes-h">' + ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(n => '<div>' + n + '</div>').join("") + '</div><div class="g-mes-g">' + dias.map(celula).join("") + '</div></div></div>';
 }
-function gAgNav(n) { gAgSemana = n === 0 ? gSegunda(gHoje()) : gSomaDias(gAgSemana, n); gRecarregar("agenda"); }
-async function gAgendaForm(id) {
-  const b = await gBase(), e = id ? gAgEventos.find(x => x.id === id) : {}, hoje = gHoje(), todos = b.areas.includes("gestao_agenda_todos");
+function gAgNav(n) {
+  const [a, m] = (gAgMes || gHoje().slice(0, 7) + "-01").split("-").map(Number);
+  gAgMes = n === 0 ? gHoje().slice(0, 7) + "-01" : new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 10);
+  gRecarregar("agenda");
+}
+function gAgDia(d) {
+  const evs = gAgEventos.filter(e => gDiaLocal(e.inicio) <= d && gDiaLocal(e.fim) >= d);
+  rhModalAbrir("Compromissos de " + gDia(d), '<div class="g-lista-dia">' + evs.map(e => '<button type="button" class="g-ev g-ev-' + e.tipo + '" onclick="rhModalFechar();gAgendaForm(\'' + e.id + '\')"><b>' + gHora(e.inicio) + '–' + gHora(e.fim) + '</b> ' + esc(e.titulo) + (e.cliente ? '<span>' + esc(e.cliente) + '</span>' : '') + '<span>' + esc(e.nome) + '</span></button>').join("") + '</div>', "Novo neste dia", async () => { setTimeout(() => gAgendaForm(null, d), 50); });
+}
+function gAgPartAdd(v) { if (v && !gAgPart.includes(v)) gAgPart.push(v); gAgChips(); }
+function gAgPartDel(v) { gAgPart = gAgPart.filter(x => x !== v); gAgChips(); }
+function gAgChips() {
+  const e = document.getElementById("g-ag-chips"); if (!e) return;
+  e.innerHTML = gAgPart.map(id => { const p = gBoot.pessoas.find(x => String(x.id) === String(id)); return '<span class="g-chip">' + esc(p ? p.name : id) + '<button type="button" onclick="gAgPartDel(\'' + id + '\')" aria-label="Remover">✕</button></span>'; }).join("");
+}
+async function gAgendaForm(id, dia) {
+  const b = await gBase(), e = id ? gAgEventos.find(x => x.id === id) : {}, d = dia || gHoje(), todos = b.areas.includes("gestao_agenda_todos");
+  gAgPart = (e.participantes || []).map(String);
   const corpo = gGrid(
     gF("titulo", "Título", gIn("titulo", "text", e.titulo, 'maxlength="120"'), true)
     + gF("cliente", "Cliente", gIn("cliente", "text", e.cliente, 'maxlength="120"')) + gF("tipo", "Tipo", gSel("tipo", gOpts(Object.entries(G_TIPO_AG), e.tipo || "visita")))
-    + gF("ini", "Início", gIn("ini", "datetime-local", e.inicio ? gParaInput(e.inicio) : hoje + "T09:00")) + gF("fim", "Fim", gIn("fim", "datetime-local", e.fim ? gParaInput(e.fim) : hoje + "T10:00"))
-    + (todos ? gF("pessoa", "Vendedor", gSel("pessoa", gPessoasOpts(b, e.pessoa_id || b.employeeId, "Escolha…")), true) : "")
-    + gF("local", "Local ou link", gIn("local", "text", e.local, 'maxlength="160"'), true) + gF("obs", "Observação", gIn("obs", "text", e.obs, 'maxlength="400"'), true)
+    + gF("ini", "Início", gIn("ini", "datetime-local", e.inicio ? gParaInput(e.inicio) : d + "T09:00")) + gF("fim", "Fim (pode ser em outro dia)", gIn("fim", "datetime-local", e.fim ? gParaInput(e.fim) : d + "T10:00"))
+    + (todos ? gF("pessoa", "Vendedor", gSel("pessoa", gOpts(b.vendedores.map(p => [p.id, p.name]), e.pessoa_id || gAgVendedor || (b.vendedores.some(p => p.id === b.employeeId) ? b.employeeId : ""), "Escolha…")), true) : "")
+    + gF("local", "Local ou link", gIn("local", "text", e.local, 'maxlength="160"'), true)
+    + gF("part", "Participantes", '<div class="g-chips" id="g-ag-chips"></div><select onchange="gAgPartAdd(this.value);this.value=\'\'">' + gPessoasOpts(b, "", "+ adicionar participante") + '</select>', true)
+    + gF("obs", "Observação", gIn("obs", "text", e.obs, 'maxlength="400"'), true)
+    + '<div class="g-f full g-nota">Ao salvar, o compromisso vai para o Outlook do vendedor com convite para os participantes.</div>'
     + (id ? '<div class="g-f full">' + gBtn("Cancelar este compromisso", "gAgendaCancelar('" + id + "')", "btn-delete") + '</div>' : ""));
   rhModalAbrir(id ? "Editar compromisso" : "Novo compromisso", corpo, "Salvar", async () => {
-    await gCall("agenda_salvar", { campos: { id, titulo: gV("titulo"), cliente: gV("cliente"), tipo: gV("tipo"), inicio: gParaIso(gV("ini")), fim: gParaIso(gV("fim")), pessoa_id: gV("pessoa") || undefined, local: gV("local"), obs: gV("obs") } });
+    const r = await gCall("agenda_salvar", { campos: { id, titulo: gV("titulo"), cliente: gV("cliente"), tipo: gV("tipo"), inicio: gParaIso(gV("ini")), fim: gParaIso(gV("fim")), pessoa_id: gV("pessoa") || undefined, local: gV("local"), obs: gV("obs"), participantes: gAgPart } });
     gRecarregar("agenda");
+    if (r.calendar === "failed") setTimeout(() => alert("Compromisso salvo, mas não foi possível enviar ao Outlook agora."), 60);
   });
+  gAgChips();
 }
-function gAgendaCancelar(id) { if (!confirm("Cancelar este compromisso?")) return; rhModalFechar(); gAcao("agenda", () => gCall("agenda_cancelar", { id })); }
+function gAgendaCancelar(id) { if (!confirm("Cancelar este compromisso? O evento do Outlook também será apagado.")) return; rhModalFechar(); gAcao("agenda", () => gCall("agenda_cancelar", { id })); }
+
 
 // ───────────── Salas de reunião ─────────────
 const G_SLOTS = ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30"];
@@ -312,25 +442,110 @@ function gSalaForm(id) {
 function gSalaDesativar(id) { if (!confirm("Tirar esta sala da lista? O histórico fica guardado.")) return; rhModalFechar(); gAcao("salas", () => gCall("sala_desativar", { id })); }
 function gSalaCancelar(id) { gAcao("salas", () => gCall("sala_cancelar_reserva", { id }), "Cancelar esta reserva? O convite do Outlook também será apagado."); }
 
-// ───────────── Ponto e banco de horas ─────────────
+// ───────────── Ponto (somente leitura; virá do sistema de ponto eletrônico) ─────────────
 async function gRenderPonto(c) {
-  await gBase();
-  const r = await gCall("ponto_resumo");
-  const lin = r.saldos.map(s => '<tr><td><strong>' + esc(s.nome) + '</strong></td><td class="' + (s.minutos < 0 ? "g-neg" : "g-pos") + '">' + gHM(s.minutos) + ' h</td></tr>');
-  const ls = r.lancamentos.map(l => '<tr><td>' + gDia(l.data) + '</td><td>' + esc(l.nome) + '</td><td>' + ({ hora_extra: "Hora extra", compensacao: "Compensação", ajuste: "Ajuste" })[l.tipo] + '</td><td class="' + (l.minutos < 0 ? "g-neg" : "g-pos") + '">' + gHM(l.minutos) + ' h</td><td>' + esc(l.obs || "") + '</td><td>' + gBtn("Cancelar", "gPontoCancelar('" + l.id + "')", "btn-delete") + '</td></tr>');
-  c.innerHTML = '<div class="admin-card">' + gCabeca("Banco de horas", gBtn("+ Lançar horas", "gPontoForm()", "btn-add")) + '<p class="g-nota">Lançamento manual por enquanto. A leitura automática do ponto eletrônico entra quando o sistema de ponto for integrado.</p>' + gTab(["Pessoa", "Saldo"], lin, "Nenhum lançamento ainda.") + '</div>'
-    + '<div class="admin-card">' + gCabeca("Lançamentos recentes") + gTab(["Data", "Pessoa", "Tipo", "Horas", "Observação", ""], ls, "Nenhum lançamento ainda.") + '</div>';
-}
-async function gPontoForm() {
   const b = await gBase();
-  rhModalAbrir("Lançar horas", gGrid(
-    gF("pessoa", "Pessoa", gSel("pessoa", gPessoasOpts(b, "", "Escolha…")), true) + gF("data", "Dia", gIn("data", "date", gHoje()))
-    + gF("tipo", "Tipo", gSel("tipo", gOpts([["hora_extra", "Hora extra (soma)"], ["compensacao", "Compensação (desconta)"], ["ajuste", "Ajuste (use − para descontar)"]], "hora_extra")))
-    + gF("hm", "Tempo (h:mm)", gIn("hm", "text", "", 'placeholder="1:30"')) + gF("obs", "Observação", gIn("obs", "text", "", 'maxlength="200"'))), "Salvar", async () => {
-    const t = gV("hm").trim(), m = /^(-|−)?(\d{1,2})(?::(\d{2}))?$/.exec(t);
-    if (!m) throw new Error("Informe o tempo no formato h:mm, por exemplo 1:30.");
-    const min = (m[1] ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] || 0));
-    await gCall("ponto_lancar", { pessoa_id: gV("pessoa"), data: gV("data"), tipo: gV("tipo"), minutos: min, obs: gV("obs") }); gRecarregar("ponto");
+  const r = await gCall("ponto_resumo");
+  const neg = r.saldos.filter(s => s.minutos < 0).length, total = r.saldos.reduce((s, x) => s + x.minutos, 0);
+  const meu = r.saldos.find(s => s.pessoa_id === b.employeeId);
+  const max = Math.max(1, ...r.saldos.map(s => Math.abs(s.minutos)));
+  const lin = r.saldos.map(s => '<tr><td><strong>' + esc(s.nome) + '</strong></td><td class="' + (s.minutos < 0 ? "g-neg" : "g-pos") + '">' + gHM(s.minutos) + ' h</td></tr>');
+  const ls = r.lancamentos.map(l => '<tr><td>' + gDia(l.data) + '</td><td>' + esc(l.nome) + '</td><td>' + ({ hora_extra: "Hora extra", compensacao: "Compensação", ajuste: "Ajuste" })[l.tipo] + '</td><td class="' + (l.minutos < 0 ? "g-neg" : "g-pos") + '">' + gHM(l.minutos) + ' h</td><td>' + esc(l.obs || "") + '</td></tr>');
+  c.innerHTML = '<div class="rhx-kpis">' + (r.gestor ? gKpi(r.saldos.length, "Pessoas com saldo") + gKpi(neg, "Com saldo negativo") + gKpi(gHM(total) + " h", "Saldo total") : gKpi(meu ? gHM(meu.minutos) + " h" : "0:00 h", "Meu saldo") + gKpi(r.lancamentos.length, "Meus apontamentos"))
+    + '<div class="rhx-kpi"><b style="font-size:14px">' + gPill("mute", "Aguardando integração") + '</b><small>Os apontamentos virão direto do sistema de ponto.</small></div></div>'
+    + (r.gestor && r.saldos.length ? '<div class="admin-card">' + gCabeca("Saldo por pessoa") + '<div style="padding:12px 16px">' + r.saldos.map(s => gBarra(s.nome, gHM(s.minutos) + " h", max, s.minutos < 0 ? "#d93025" : "#1a7f3c", null, Math.abs(s.minutos))).join("") + '</div></div>' : "")
+    + '<div class="admin-card">' + gCabeca(r.gestor ? "Banco de horas · visão gestor" : "Meus apontamentos") + (r.gestor ? gTab(["Pessoa", "Saldo"], lin, "Nenhum apontamento ainda.") : "") + '</div>'
+    + '<div class="admin-card">' + gCabeca(r.gestor ? "Apontamentos recentes" : "Meu histórico") + gTab(["Data", "Pessoa", "Tipo", "Horas", "Observação"], ls, "Nenhum apontamento ainda.") + '</div>';
+}
+
+// ───────────── Como estou hoje (humor diário) ─────────────
+const G_FACES = [[1, "😞", "Muito mal", "#d93025"], [2, "🙁", "Mal", "#f08a24"], [3, "😐", "Normal", "#e8b800"], [4, "🙂", "Bem", "#7cb342"], [5, "😄", "Muito bem", "#1a7f3c"]];
+let gHumorNivel = 0, gHumorDia = "";
+const gFace = n => G_FACES.find(f => f[0] === n) || G_FACES[2];
+function gHumorPick(n) { gHumorNivel = n; document.querySelectorAll(".g-face").forEach(e => e.classList.toggle("on", Number(e.dataset.n) === n)); }
+const gFaces = () => '<div class="g-faces">' + G_FACES.map(f => '<button type="button" class="g-face" data-n="' + f[0] + '" onclick="gHumorPick(' + f[0] + ')" style="--fc:' + f[3] + '" aria-label="' + f[2] + '"><span>' + f[1] + '</span><small>' + f[2] + '</small></button>').join("") + '</div>';
+async function gRenderHumor(c) {
+  const b = await gBase();
+  const meu = b.areas.includes("gestao_humor") && b.employeeId ? await gCall("humor_meu") : null;
+  if (b.gestor && !gHumorDia) gHumorDia = gHoje();
+  const rel = b.gestor ? await gCall("humor_relatorio", { dia: gHumorDia }) : null;
+  gHumorNivel = 0;
+  let html = "";
+  if (meu) {
+    const hojeR = meu.historico.find(h => h.data === meu.hoje);
+    const tira = meu.historico.slice().reverse().map(h => '<span class="g-dot" style="background:' + gFace(h.nivel)[3] + '" title="' + gDia(h.data) + ': ' + gFace(h.nivel)[2] + '">' + gFace(h.nivel)[1] + '</span>').join("");
+    html += '<div class="admin-card">' + gCabeca("Como você está se sentindo hoje?") + '<div style="padding:14px 16px">' + (hojeR ? '<p class="g-nota">Hoje você marcou <b>' + gFace(hojeR.nivel)[2] + '</b>. Pode mudar até o fim do dia.</p>' : '<p class="g-nota">Um toque por dia. O comentário é opcional e só o RH vê.</p>') + gFaces()
+      + '<div class="g-f" style="margin:12px 0"><label for="gf-hcom">Quer contar mais? (opcional)</label>' + gIn("hcom", "text", hojeR ? hojeR.comentario : "", 'maxlength="400" placeholder="Só o RH vê"') + '</div>'
+      + gBtn(hojeR ? "Atualizar" : "Registrar", "gHumorEnviar()", "btn-add") + '<div id="g-msg" class="g-nota"></div>'
+      + (tira ? '<h4 class="g-h" style="margin-top:16px">Seus últimos dias</h4><div class="g-tira">' + tira + '</div>' : "") + '</div></div>';
+  }
+  if (rel) {
+    const reg = rel.registros.filter(x => x.data === rel.dia), dist = [1, 2, 3, 4, 5].map(n => ({ n, q: reg.filter(x => x.nivel === n).length }));
+    const media = reg.length ? (reg.reduce((s, x) => s + x.nivel, 0) / reg.length) : null;
+    let linhas = reg; if (gFA && gFA.tipo === "baixo") linhas = reg.filter(x => x.nivel <= 2);
+    const porDia = {}; rel.registros.forEach(x => { (porDia[x.data] = porDia[x.data] || []).push(x.nivel); });
+    const serie = Object.keys(porDia).sort().map(d => ({ d, m: porDia[d].reduce((s, n) => s + n, 0) / porDia[d].length, q: porDia[d].length }));
+    const barras = serie.map(p => '<div class="g-col" title="' + gDia(p.d) + ': média ' + p.m.toFixed(1).replace(".", ",") + ' (' + p.q + ' resp.)"><div style="height:' + Math.round(p.m / 5 * 100) + '%;background:' + gFace(Math.round(p.m))[3] + '"></div><small>' + gDM(p.d) + '</small></div>').join("");
+    html += '<div class="rhx-kpis">' + gKpi(reg.length + " de " + rel.ativos, "Responderam no dia") + gKpi(media == null ? "—" : media.toFixed(1).replace(".", ","), "Humor médio") + gKpi(reg.filter(x => x.nivel <= 2).length, "Abaixo de 3") + gKpi(reg.filter(x => x.comentario).length, "Com comentário") + '</div>'
+      + '<div class="g-duas"><div class="admin-card">' + gCabeca("Como o time está") + '<div style="padding:12px 16px">' + dist.map(x => gBarra(gFace(x.n)[1] + " " + gFace(x.n)[2], x.q, Math.max(1, ...dist.map(y => y.q)), gFace(x.n)[3])).join("") + '</div></div>'
+      + '<div class="admin-card">' + gCabeca("Média diária · últimos 30 dias") + '<div class="g-cols">' + (barras || '<div class="rh-vazio">Sem respostas ainda.</div>') + '</div></div></div>'
+      + '<div class="admin-card">' + gCabeca("Relatório do dia · RH", '<input type="date" class="adm-sel" value="' + rel.dia + '" max="' + gHoje() + '" onchange="gHumorDia=this.value;gRecarregar(\'humor\')" aria-label="Dia do relatório">') + gChipFiltro("humor")
+      + gTab(["Pessoa", "Área", "Humor", "Comentário"], linhas.map(x => '<tr><td><strong>' + esc(x.nome) + '</strong></td><td>' + esc(x.dep || "—") + '</td><td><span class="g-pill" style="background:' + gFace(x.nivel)[3] + '22;color:' + gFace(x.nivel)[3] + '">' + gFace(x.nivel)[1] + " " + gFace(x.nivel)[2] + '</span></td><td>' + esc(x.comentario || "") + '</td></tr>'), "Ninguém respondeu neste dia.") + '</div>'
+      + '<div class="admin-card">' + gCabeca("Registrar por um técnico") + '<div style="padding:14px 16px"><p class="g-nota">Para quem não usa o portal (técnicos): marque como a pessoa disse que está hoje.</p>' + gF("hpes", "Pessoa", gSel("hpes", gPessoasOpts(b, "", "Escolha…"))) + '<div style="height:10px"></div>' + (meu ? "" : gFaces()) + (meu ? '<p class="g-nota">Escolha a carinha acima, selecione a pessoa e clique em registrar.</p>' : "") + gBtn("Registrar para a pessoa", "gHumorEnviar(true)", "btn-edit") + '</div></div>';
+  }
+  c.innerHTML = html || '<div class="admin-card"><div class="rh-vazio">Seu usuário ainda não está ligado a um cadastro de pessoa.</div></div>';
+  const hr = meu && meu.historico.find(h => h.data === meu.hoje); if (hr) gHumorPick(hr.nivel);
+}
+async function gHumorEnviar(outro) {
+  const m = document.getElementById("g-msg");
+  if (!gHumorNivel) { alert("Escolha uma carinha."); return; }
+  const pessoa = outro ? gV("hpes") : "";
+  if (outro && !pessoa) { alert("Escolha a pessoa."); return; }
+  try { await gCall("humor_registrar", { nivel: gHumorNivel, comentario: outro ? "" : gV("hcom"), pessoa_id: pessoa || undefined }); gRecarregar("humor"); }
+  catch (e) { if (m) m.textContent = e.message; else alert(e.message); }
+}
+
+// ───────────── Documentos e certificados ─────────────
+let gDocs = null;
+const G_TIPOS_DOC = ["NR-10", "NR-35", "NR-12", "ASO", "Certificado", "Outro"];
+function gValDoc(d, hoje) {
+  if (!d.validade) return { cls: "mute", t: "Sem validade", n: null };
+  const n = gDiasEntre(hoje, d.validade);
+  return n < 0 ? { cls: "bad", t: "Vencido", n } : n <= 30 ? { cls: "warn", t: "Vencendo", n } : { cls: "ok", t: "Válido", n };
+}
+async function gRenderDocs(c) {
+  const [b, r] = await Promise.all([gBase(), gCall("docs_listar")]);
+  gDocs = r;
+  const est = r.docs.map(d => gValDoc(d, r.hoje));
+  const venc = est.filter(e => e.cls === "bad").length, vend = est.filter(e => e.cls === "warn").length, pend = r.docs.filter(d => !d.validado).length;
+  let lista = r.docs;
+  if (gFA && gFA.tipo === "venc") lista = r.docs.filter((d, i) => ["bad", "warn"].includes(est[i].cls));
+  if (gFA && gFA.tipo === "pend") lista = r.docs.filter(d => !d.validado);
+  const lin = lista.map(d => {
+    const e = gValDoc(d, r.hoje);
+    return '<tr><td><strong>' + esc(d.nome) + '</strong></td><td>' + esc(d.tipo) + '</td><td>' + esc(d.titulo || "—") + '</td><td>' + (d.emissao ? gDia(d.emissao) : "—") + '</td><td>' + (d.validade ? gDia(d.validade) : "—") + '</td><td>' + gPill(e.cls, e.t) + (e.n != null && e.n >= 0 && e.n <= 30 ? '<div class="adm-nome">em ' + e.n + ' dias</div>' : '') + '</td>'
+      + '<td>' + gPill(d.validado ? "ok" : "warn", d.validado ? "Validado" : "Pendente") + (d.validado && d.validado_por ? '<div class="adm-nome">' + esc(d.validado_por) + '</div>' : '') + '</td>'
+      + '<td>' + (d.tem_arquivo ? gBtn("Abrir", "gDocAbrir('" + d.id + "')") : '<span class="adm-nome">sem arquivo</span>') + ' ' + gBtn(d.validado ? "Desfazer" : "Validar", "gDocValidar('" + d.id + "'," + (!d.validado) + ")", d.validado ? "btn-edit" : "btn-add") + ' ' + gBtn("Excluir", "gDocCancelar('" + d.id + "')", "btn-delete") + '</td></tr>';
+  });
+  c.innerHTML = '<div class="rhx-kpis">' + gKpi(r.docs.length, "Documentos") + gKpi(venc, "Vencidos") + gKpi(vend, "Vencem em 30 dias") + gKpi(pend, "Aguardando validação") + '</div>'
+    + '<div class="admin-card">' + gCabeca("Documentos e certificados dos técnicos", gBtn("+ Documento", "gDocForm()", "btn-add")) + gChipFiltro("docs_cert")
+    + '<p class="g-nota">NR-10, NR-35, ASO e certificados. O RH valida cada documento; o alerta aparece 30 dias antes do vencimento.</p>'
+    + gTab(["Pessoa", "Tipo", "Descrição", "Emissão", "Validade", "Situação", "Validação", ""], lin, "Nenhum documento lançado.") + '</div>';
+}
+function gDocForm() {
+  const b = gBoot, r = gDocs;
+  rhModalAbrir("Novo documento", gGrid(
+    gF("pessoa", "Pessoa", gSel("pessoa", gOpts(r.tecnicos.map(p => [p.id, p.name + (p.department_name ? " · " + p.department_name : "")]), "", "Escolha…")), true)
+    + gF("tipo", "Tipo", gSel("tipo", gOpts(G_TIPOS_DOC.map(t => [t, t]), "NR-10"))) + gF("titulo", "Descrição", gIn("titulo", "text", "", 'maxlength="120" placeholder="Ex.: NR-10 básico, reciclagem"'))
+    + gF("emissao", "Emissão", gIn("emissao", "date", "")) + gF("validade", "Validade", gIn("validade", "date", ""))
+    + gF("arq", "Arquivo (PDF ou foto)", '<input id="gf-arq" type="file" accept="application/pdf,image/*">', true)), "Salvar", async () => {
+    if (!gV("pessoa")) throw new Error("Escolha a pessoa.");
+    const arquivo_b64 = await gArquivoB64(document.getElementById("gf-arq").files[0], 1500000);
+    await gCall("docs_salvar", { pessoa_id: gV("pessoa"), tipo: gV("tipo"), titulo: gV("titulo"), emissao: gV("emissao"), validade: gV("validade"), arquivo_b64 });
+    gRecarregar("docs_cert");
   });
 }
-function gPontoCancelar(id) { gAcao("ponto", () => gCall("ponto_cancelar", { id }), "Cancelar este lançamento?"); }
+function gDocAbrir(id) { gAbrirArquivo(() => gCall("docs_url", { id })); }
+function gDocValidar(id, validado) { gAcao("docs_cert", () => gCall("docs_validar", { id, validado }), validado ? "Confirmar que o documento foi conferido e está válido?" : null); }
+function gDocCancelar(id) { gAcao("docs_cert", () => gCall("docs_cancelar", { id }), "Excluir este documento da lista?"); }
+

@@ -1,4 +1,5 @@
-// Edge Function: gestao-api  (Portal BI > Gestão: viagens, carros, agenda comercial, salas, ponto/banco de horas)
+// Edge Function: gestao-api  (Portal BI > Gestão: viagens, carros, agenda comercial, salas, ponto, humor, documentos, visão ADM)
+// Gestor = área gestao_adm (vê tudo e cadastra); demais usuários veem e lançam só o que é seu.
 // Autenticação: JWT da portal-auth (mesmo JWT_SECRET). Autorização: usuario_areas (gestao_*).
 // Dados só via service_role; tabelas gestao_* têm RLS sem policies.
 // Deploy: supabase functions deploy gestao-api --no-verify-jwt
@@ -89,14 +90,14 @@ async function graphToken(): Promise<string | null> {
   if (!r.ok) return null;
   return (await r.json()).access_token ?? null;
 }
-async function criarConvite(organizador: string, titulo: string, sala: string, ini: string, fim: string, convidados: { email: string; nome: string }[]): Promise<{ status: "created" | "failed" | "skipped"; id?: string }> {
+async function criarConvite(organizador: string, titulo: string, sala: string, ini: string, fim: string, convidados: { email: string; nome: string }[], corpo?: string): Promise<{ status: "created" | "failed" | "skipped"; id?: string }> {
   try {
     const tk = await graphToken(); if (!tk || !organizador.includes("@")) return { status: "skipped" };
     const r = await fetch("https://graph.microsoft.com/v1.0/users/" + encodeURIComponent(organizador) + "/events", {
       method: "POST", headers: { Authorization: "Bearer " + tk, "Content-Type": "application/json" },
       body: JSON.stringify({
         subject: titulo, location: { displayName: sala },
-        body: { contentType: "text", content: "Reunião na " + sala + ". Reserva feita pelo Portal BI MCPack." },
+        body: { contentType: "text", content: corpo ?? ("Reunião na " + sala + ". Reserva feita pelo Portal BI MCPack.") },
         start: { dateTime: ini.slice(0, 19), timeZone: "UTC" }, end: { dateTime: fim.slice(0, 19), timeZone: "UTC" },
         attendees: convidados.map((x) => ({ emailAddress: { address: x.email, name: x.nome }, type: "required" })),
         isReminderOn: true, reminderMinutesBeforeStart: 15, showAs: "busy",
@@ -119,6 +120,25 @@ const emailDe = async (id: number): Promise<{ email: string; nome: string } | nu
   return e.includes("@") ? { email: e, nome: data?.name ?? e } : null;
 };
 
+const hojeBR = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+async function guardarArquivo(prefixo: string, b64: unknown, aceitaPdf: boolean, maxBytes: number): Promise<string> {
+  let bytes: Uint8Array;
+  try { bytes = Uint8Array.from(atob(String(b64)), (x) => x.charCodeAt(0)); } catch { throw new Erro("Arquivo inválido."); }
+  const jpg = bytes[0] === 0xff && bytes[1] === 0xd8;
+  const pdf = bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
+  if (bytes.length < 200 || bytes.length > maxBytes || !(jpg || (aceitaPdf && pdf))) throw new Erro(aceitaPdf ? "Envie um PDF ou foto JPEG de até " + Math.round(maxBytes / 1000) + " KB." : "Envie uma foto JPEG de até " + Math.round(maxBytes / 1000) + " KB.");
+  const path = `${prefixo}/${crypto.randomUUID()}.${pdf ? "pdf" : "jpg"}`;
+  const up = await supabase.storage.from(BUCKET).upload(path, bytes, { contentType: pdf ? "application/pdf" : "image/jpeg" });
+  if (up.error) throw new Erro(up.error.message, 500);
+  return path;
+}
+async function urlAssinada(path: string): Promise<string> {
+  const { data: s, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 120);
+  if (error) throw new Erro(error.message, 500);
+  return s.signedUrl;
+}
+const diasEntre = (a: string, b: string) => Math.round((new Date(b + "T00:00:00Z").getTime() - new Date(a + "T00:00:00Z").getTime()) / 86400000);
+
 Deno.serve(async (req) => {
   const H = cors(req);
   if (req.method === "OPTIONS") return new Response(null, { headers: H });
@@ -128,6 +148,8 @@ Deno.serve(async (req) => {
     if (!c) return err("Não autenticado", H, 401);
     const b = await req.json();
     const area = (k: string) => { if (!c.areas.has(k)) throw new Erro("Sem permissão", 403); };
+    const gestor = c.areas.has("gestao_adm");
+    const soGestor = () => { if (!gestor) throw new Erro("Somente o gestor pode fazer isso.", 403); };
     const audit = (acao: string, entidade: string, id: string, detalhes?: object) =>
       supabase.from("rh_auditoria").insert({ usuario: c.username, acao, entidade, entidade_id: id, detalhes: detalhes ?? null });
 
@@ -136,26 +158,33 @@ Deno.serve(async (req) => {
       case "bootstrap": {
         const areas = [...c.areas].filter((a) => a.startsWith("gestao_"));
         if (!areas.length) throw new Erro("Sem permissão", 403);
-        const { data: ps } = await supabase.from("odoo_hr_employee").select("id, name").eq("active", true).order("name");
-        return ok({ areas, employeeId: c.employeeId, pessoas: ps ?? [] }, H);
+        const { data: ps } = await supabase.from("odoo_hr_employee").select("id, name, department_name").eq("active", true).order("name");
+        const pessoas = (ps ?? []).map((x: any) => ({ id: x.id, name: x.name, dep: x.department_name }));
+        return ok({ areas, gestor, employeeId: c.employeeId, pessoas, vendedores: pessoas.filter((x: any) => x.dep === "Sales") }, H);
       }
 
       // ── viagens ──
       case "viagem_listar": {
         area("gestao_viagens");
-        const { data: vs } = await supabase.from("gestao_viagens").select("*").eq("cancelada", false).order("data_ida", { ascending: false }).limit(300);
+        let qv = supabase.from("gestao_viagens").select("*").eq("cancelada", false).order("data_ida", { ascending: false }).limit(300);
+        if (!gestor) qv = qv.eq("pessoa_id", c.employeeId ?? -1);
+        const { data: vs } = await qv;
         const nm = await nomes((vs ?? []).map((v: any) => v.pessoa_id));
         return ok({ hoje: new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10), viagens: (vs ?? []).map((v: any) => ({ ...v, nome: nm.get(v.pessoa_id) ?? "—" })) }, H);
       }
       case "viagem_salvar": {
         area("gestao_viagens");
         const cp = b.campos ?? {};
-        const pessoa = inteiro(cp.pessoa_id, "Pessoa"); await pessoaExiste(pessoa);
+        const pessoa = gestor ? inteiro(cp.pessoa_id, "Pessoa") : (c.employeeId ?? (() => { throw new Erro("Seu usuário não está ligado a um cadastro de pessoa."); })());
+        await pessoaExiste(pessoa);
         const destino = txt(cp.destino, 120); if (destino.length < 2) throw new Erro("Informe o destino.");
+        const hora = txt(cp.passagem_comprada_hora, 5);
+        if (hora && !/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) throw new Erro("Hora da compra inválida (use HH:MM).");
         const row = {
           pessoa_id: pessoa, destino, motivo: orNull(cp.motivo),
           data_ida: data(cp.data_ida, true), data_volta: data(cp.data_volta),
           passagem_comprada_em: data(cp.passagem_comprada_em), passagem_valor: valor(cp.passagem_valor), passagem_obs: orNull(cp.passagem_obs),
+          companhia: orNull(cp.companhia, 80), escalas: orNull(cp.escalas, 120), passagem_comprada_hora: hora || null,
           hotel_nome: orNull(cp.hotel_nome, 120), hotel_checkin: data(cp.hotel_checkin), hotel_checkout: data(cp.hotel_checkout), hotel_valor: valor(cp.hotel_valor),
           carro_locadora: orNull(cp.carro_locadora, 120), carro_retirada: data(cp.carro_retirada), carro_devolucao: data(cp.carro_devolucao), carro_valor: valor(cp.carro_valor),
         };
@@ -163,7 +192,9 @@ Deno.serve(async (req) => {
         if (row.hotel_checkin && row.hotel_checkout && row.hotel_checkout < row.hotel_checkin) throw new Erro("Check-out antes do check-in.");
         if (row.carro_retirada && row.carro_devolucao && row.carro_devolucao < row.carro_retirada) throw new Erro("Devolução antes da retirada.");
         if (cp.id) {
-          const { error } = await supabase.from("gestao_viagens").update(row).eq("id", String(cp.id)).eq("cancelada", false);
+          let qu = supabase.from("gestao_viagens").update(row).eq("id", String(cp.id)).eq("cancelada", false);
+          if (!gestor) qu = qu.eq("pessoa_id", c.employeeId!);
+          const { error } = await qu;
           if (error) throw new Erro(error.message, 500);
           await audit("editar_viagem", "viagem", String(cp.id));
         } else {
@@ -175,7 +206,9 @@ Deno.serve(async (req) => {
       }
       case "viagem_cancelar": {
         area("gestao_viagens");
-        await supabase.from("gestao_viagens").update({ cancelada: true }).eq("id", String(b.id));
+        let qc = supabase.from("gestao_viagens").update({ cancelada: true }).eq("id", String(b.id));
+        if (!gestor) qc = qc.eq("pessoa_id", c.employeeId ?? -1);
+        await qc;
         await audit("cancelar_viagem", "viagem", String(b.id));
         return ok({}, H);
       }
@@ -184,44 +217,62 @@ Deno.serve(async (req) => {
       case "carro_listar": {
         area("gestao_carros");
         const de = new Date(Date.now() - 2 * 86400_000).toISOString();
-        const [{ data: vs }, { data: rs }, { data: rg }] = await Promise.all([
+        const meu = c.employeeId ?? -1;
+        let qr = supabase.from("gestao_veiculo_registros").select("*").eq("cancelado", false).order("data", { ascending: false }).order("criado_em", { ascending: false }).limit(150);
+        if (!gestor) qr = qr.eq("pessoa_id", meu);
+        let qk = supabase.from("gestao_veiculo_checklists").select("id, veiculo_id, pessoa_id, tipo, km, obs, criado_em").order("criado_em", { ascending: false }).limit(60);
+        if (!gestor) qk = qk.eq("pessoa_id", meu);
+        const [{ data: vs }, { data: rs }, { data: rg }, { data: ck }] = await Promise.all([
           supabase.from("gestao_veiculos").select("*").eq("ativo", true).order("modelo"),
           supabase.from("gestao_veiculo_reservas").select("*").eq("cancelada", false).gte("fim", de).order("inicio").limit(300),
-          supabase.from("gestao_veiculo_registros").select("*").eq("cancelado", false).order("data", { ascending: false }).order("criado_em", { ascending: false }).limit(150),
+          qr, qk,
         ]);
-        const nm = await nomes([...(vs ?? []).map((v: any) => v.responsavel_pessoa_id), ...(rs ?? []).map((r: any) => r.pessoa_id), ...(rg ?? []).map((r: any) => r.pessoa_id)]);
+        const nm = await nomes([...(vs ?? []).map((v: any) => v.responsavel_pessoa_id), ...(rs ?? []).map((r: any) => r.pessoa_id), ...(rg ?? []).map((r: any) => r.pessoa_id), ...(ck ?? []).map((r: any) => r.pessoa_id)]);
         const nome = (id: number | null) => (id ? nm.get(id) ?? "—" : null);
         return ok({
-          agora: new Date().toISOString(),
-          veiculos: (vs ?? []).map((v: any) => ({ ...v, responsavel: nome(v.responsavel_pessoa_id) })),
+          agora: new Date().toISOString(), hoje: hojeBR(), gestor, employeeId: c.employeeId,
+          veiculos: (vs ?? []).map((v: any) => ({ ...v, responsavel: nome(v.responsavel_pessoa_id), tem_crlv: !!v.crlv_path, crlv_path: undefined })),
           reservas: (rs ?? []).map((r: any) => ({ ...r, nome: nome(r.pessoa_id) })),
           registros: (rg ?? []).map((r: any) => ({ ...r, nome: nome(r.pessoa_id), tem_nota: !!r.nota_path, nota_path: undefined })),
+          checklists: (ck ?? []).map((r: any) => ({ ...r, nome: nome(r.pessoa_id) })),
         }, H);
       }
       case "carro_salvar": {
-        area("gestao_carros");
+        area("gestao_carros"); soGestor();
         const cp = b.campos ?? {};
         const placa = txt(cp.placa, 10).toUpperCase().replace(/[^A-Z0-9-]/g, "");
         const modelo = txt(cp.modelo, 80);
         if (placa.length < 6) throw new Erro("Informe a placa.");
         if (modelo.length < 2) throw new Erro("Informe o modelo.");
         const tipo = ["combustao", "eletrico", "hibrido"].includes(cp.tipo) ? cp.tipo : "combustao";
-        const row = { placa, modelo, tipo, obs: orNull(cp.obs) };
+        const ano = cp.ano_fabricacao === "" || cp.ano_fabricacao == null ? null : inteiro(cp.ano_fabricacao, "Ano de fabricação");
+        if (ano !== null && (ano < 1990 || ano > new Date().getFullYear() + 1)) throw new Erro("Ano de fabricação inválido.");
+        const renavam = txt(cp.renavam, 20).replace(/\D/g, "") || null;
+        const km = cp.proxima_manutencao_km === "" || cp.proxima_manutencao_km == null ? null : inteiro(cp.proxima_manutencao_km, "Km da próxima manutenção");
+        const row: Record<string, unknown> = { placa, modelo, tipo, obs: orNull(cp.obs), ano_fabricacao: ano, renavam, proxima_manutencao_data: data(cp.proxima_manutencao_data), proxima_manutencao_km: km };
+        let crlv: string | null = null;
+        if (cp.crlv_b64) { crlv = await guardarArquivo("crlv", cp.crlv_b64, true, 1_500_000); row.crlv_path = crlv; }
         const { error } = cp.id
           ? await supabase.from("gestao_veiculos").update(row).eq("id", String(cp.id))
           : await supabase.from("gestao_veiculos").insert(row);
-        if (error) throw new Erro((error as any).code === "23505" ? "Já existe um carro com esta placa." : error.message, (error as any).code === "23505" ? 409 : 500);
+        if (error) { if (crlv) await supabase.storage.from(BUCKET).remove([crlv]); throw new Erro((error as any).code === "23505" ? "Já existe um carro com esta placa." : error.message, (error as any).code === "23505" ? 409 : 500); }
         await audit(cp.id ? "editar_carro" : "criar_carro", "carro", String(cp.id ?? placa));
         return ok({}, H);
       }
-      case "carro_desativar": {
+      case "carro_crlv_url": {
         area("gestao_carros");
+        const { data: r } = await supabase.from("gestao_veiculos").select("crlv_path").eq("id", String(b.id)).maybeSingle();
+        if (!r?.crlv_path) throw new Erro("Sem documento enviado.", 404);
+        return ok({ url: await urlAssinada(r.crlv_path) }, H);
+      }
+      case "carro_desativar": {
+        area("gestao_carros"); soGestor();
         await supabase.from("gestao_veiculos").update({ ativo: false }).eq("id", String(b.id));
         await audit("desativar_carro", "carro", String(b.id));
         return ok({}, H);
       }
       case "carro_alocar": {
-        area("gestao_carros");
+        area("gestao_carros"); soGestor();
         let p: number | null = null;
         if (b.pessoa_id !== null && b.pessoa_id !== "" && b.pessoa_id !== undefined) { p = inteiro(b.pessoa_id, "Pessoa"); await pessoaExiste(p); }
         await supabase.from("gestao_veiculos").update({ responsavel_pessoa_id: p }).eq("id", String(b.veiculo_id));
@@ -230,8 +281,8 @@ Deno.serve(async (req) => {
       }
       case "carro_reservar": {
         area("gestao_carros");
-        const pessoa = b.pessoa_id ? inteiro(b.pessoa_id, "Pessoa") : c.employeeId;
-        if (!pessoa) throw new Erro("Escolha quem vai usar o carro.");
+        const pessoa = gestor && b.pessoa_id ? inteiro(b.pessoa_id, "Pessoa") : c.employeeId;
+        if (!pessoa) throw new Erro("Seu usuário não está ligado a um cadastro de pessoa.");
         await pessoaExiste(pessoa);
         const ini = instante(b.inicio, "Início"), fim = instante(b.fim, "Fim");
         if (fim <= ini) throw new Erro("O fim precisa ser depois do início.");
@@ -246,51 +297,88 @@ Deno.serve(async (req) => {
       }
       case "carro_cancelar_reserva": {
         area("gestao_carros");
-        await supabase.from("gestao_veiculo_reservas").update({ cancelada: true }).eq("id", String(b.id));
+        let q = supabase.from("gestao_veiculo_reservas").update({ cancelada: true }).eq("id", String(b.id));
+        if (!gestor) q = q.eq("pessoa_id", c.employeeId ?? -1);
+        await q;
         await audit("cancelar_reserva_carro", "carro", String(b.id));
         return ok({}, H);
       }
       case "carro_registro_criar": {
         area("gestao_carros");
-        const { data: v } = await supabase.from("gestao_veiculos").select("id, tipo").eq("id", String(b.veiculo_id)).eq("ativo", true).maybeSingle();
+        const { data: v } = await supabase.from("gestao_veiculos").select("id, tipo, km_atual").eq("id", String(b.veiculo_id)).eq("ativo", true).maybeSingle();
         if (!v) throw new Erro("Carro não encontrado.", 404);
         const tipo = String(b.tipo);
         if (!["manutencao", "carregamento", "combustivel"].includes(tipo)) throw new Erro("Tipo inválido.");
         if (tipo === "carregamento" && v.tipo === "combustao") throw new Erro("Este carro é a combustão; use combustível.");
         if (tipo === "combustivel" && v.tipo === "eletrico") throw new Erro("Este carro é elétrico; use carregamento.");
-        const pessoa = b.pessoa_id ? inteiro(b.pessoa_id, "Pessoa") : c.employeeId;
+        const pessoa = gestor && b.pessoa_id ? inteiro(b.pessoa_id, "Pessoa") : c.employeeId;
         if (pessoa) await pessoaExiste(pessoa);
-        let nota: string | null = null;
-        if (b.nota_b64) {
-          let bytes: Uint8Array;
-          try { bytes = Uint8Array.from(atob(String(b.nota_b64)), (x) => x.charCodeAt(0)); } catch { throw new Erro("Foto inválida."); }
-          if (bytes.length < 200 || bytes.length > 900_000 || bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new Erro("Envie uma foto JPEG de até 900 KB.");
-          nota = `notas/${v.id}/${crypto.randomUUID()}.jpg`;
-          const up = await supabase.storage.from(BUCKET).upload(nota, bytes, { contentType: "image/jpeg" });
-          if (up.error) throw new Erro(up.error.message, 500);
-        }
+        const nota: string | null = b.nota_b64 ? await guardarArquivo(`notas/${v.id}`, b.nota_b64, false, 900_000) : null;
         const km = b.km === "" || b.km == null ? null : inteiro(b.km, "Km");
         const { data: n, error } = await supabase.from("gestao_veiculo_registros").insert({
           veiculo_id: v.id, pessoa_id: pessoa, tipo, data: data(b.data, true), valor: valor(b.valor), km,
           quantidade: valor(b.quantidade), descricao: orNull(b.descricao), nota_path: nota, criado_por: c.username,
         }).select("id").single();
         if (error) { if (nota) await supabase.storage.from(BUCKET).remove([nota]); throw new Erro(error.message, 500); }
+        const upd: Record<string, unknown> = {};
+        if (km !== null && km > (v.km_atual ?? 0)) upd.km_atual = km;
+        if (tipo === "manutencao") {
+          // Ao lançar uma manutenção, informe a próxima: data e/ou km (limpa o alerta anterior)
+          upd.proxima_manutencao_data = data(b.proxima_data);
+          upd.proxima_manutencao_km = b.proxima_km === "" || b.proxima_km == null ? null : inteiro(b.proxima_km, "Km da próxima manutenção");
+        }
+        if (Object.keys(upd).length) await supabase.from("gestao_veiculos").update(upd).eq("id", v.id);
         await audit("lancar_carro_" + tipo, "carro", n.id);
         return ok({}, H);
       }
       case "carro_registro_cancelar": {
         area("gestao_carros");
-        await supabase.from("gestao_veiculo_registros").update({ cancelado: true }).eq("id", String(b.id));
+        let q = supabase.from("gestao_veiculo_registros").update({ cancelado: true }).eq("id", String(b.id));
+        if (!gestor) q = q.eq("pessoa_id", c.employeeId ?? -1);
+        await q;
         await audit("cancelar_registro_carro", "carro", String(b.id));
         return ok({}, H);
       }
       case "carro_nota_url": {
         area("gestao_carros");
-        const { data: r } = await supabase.from("gestao_veiculo_registros").select("nota_path").eq("id", String(b.id)).maybeSingle();
+        let q = supabase.from("gestao_veiculo_registros").select("nota_path").eq("id", String(b.id));
+        if (!gestor) q = q.eq("pessoa_id", c.employeeId ?? -1);
+        const { data: r } = await q.maybeSingle();
         if (!r?.nota_path) throw new Erro("Sem foto.", 404);
-        const { data: s, error } = await supabase.storage.from(BUCKET).createSignedUrl(r.nota_path, 120);
-        if (error) throw new Erro(error.message, 500);
-        return ok({ url: s.signedUrl }, H);
+        return ok({ url: await urlAssinada(r.nota_path) }, H);
+      }
+      case "carro_checklist_criar": {
+        area("gestao_carros");
+        const { data: v } = await supabase.from("gestao_veiculos").select("id, km_atual").eq("id", String(b.veiculo_id)).eq("ativo", true).maybeSingle();
+        if (!v) throw new Erro("Carro não encontrado.", 404);
+        const pessoa = gestor && b.pessoa_id ? inteiro(b.pessoa_id, "Pessoa") : c.employeeId;
+        if (!pessoa) throw new Erro("Seu usuário não está ligado a um cadastro de pessoa.");
+        const km = inteiro(b.km, "Km do painel"); if (km < 0 || km > 2_000_000) throw new Erro("Km inválido.");
+        const tipo = b.tipo === "devolucao" ? "devolucao" : "retirada";
+        const f = b.fotos ?? {};
+        const lados = ["frente", "traseira", "esquerda", "direita", "painel"];
+        for (const l of lados) if (!f[l]) throw new Erro("Faltou a foto: " + ({ frente: "frente", traseira: "traseira", esquerda: "lateral esquerda", direita: "lateral direita", painel: "painel central" } as any)[l] + ".");
+        const subidos: string[] = [];
+        try {
+          const row: Record<string, unknown> = { veiculo_id: v.id, pessoa_id: pessoa, tipo, km, obs: orNull(b.obs, 400), criado_por: c.username };
+          for (const l of lados) { const pth = await guardarArquivo(`checklist/${v.id}`, f[l], false, 600_000); subidos.push(pth); row["foto_" + l + "_path"] = pth; }
+          const { data: n, error } = await supabase.from("gestao_veiculo_checklists").insert(row).select("id").single();
+          if (error) throw new Erro(error.message, 500);
+          if (km > (v.km_atual ?? 0)) await supabase.from("gestao_veiculos").update({ km_atual: km }).eq("id", v.id);
+          await audit("checklist_carro", "carro", n.id, { tipo, km });
+        } catch (e) { if (subidos.length) await supabase.storage.from(BUCKET).remove(subidos); throw e; }
+        return ok({}, H);
+      }
+      case "carro_checklist_foto_url": {
+        area("gestao_carros");
+        const lado = String(b.lado);
+        if (!["frente", "traseira", "esquerda", "direita", "painel"].includes(lado)) throw new Erro("Foto inválida.");
+        let q = supabase.from("gestao_veiculo_checklists").select("pessoa_id, foto_" + lado + "_path").eq("id", String(b.id));
+        if (!gestor) q = q.eq("pessoa_id", c.employeeId ?? -1);
+        const { data: r } = await q.maybeSingle();
+        const pth = (r as any)?.["foto_" + lado + "_path"];
+        if (!pth) throw new Erro("Sem foto.", 404);
+        return ok({ url: await urlAssinada(pth) }, H);
       }
 
       // ── agenda comercial ──
@@ -298,12 +386,12 @@ Deno.serve(async (req) => {
         area("gestao_agenda");
         const todos = c.areas.has("gestao_agenda_todos");
         const de = instante(b.de, "Início"), ate = instante(b.ate, "Fim");
-        let q = supabase.from("gestao_agenda_eventos").select("*").eq("cancelado", false).lt("inicio", ate).gte("fim", de).order("inicio").limit(500);
-        if (!todos) { if (!c.employeeId) return ok({ todos, eventos: [] }, H); q = q.eq("pessoa_id", c.employeeId); }
+        let q = supabase.from("gestao_agenda_eventos").select("*").eq("cancelado", false).lt("inicio", ate).gte("fim", de).order("inicio").limit(800);
+        if (!todos) { if (!c.employeeId) return ok({ todos, eventos: [] }, H); q = q.or(`pessoa_id.eq.${c.employeeId},participantes.cs.{${c.employeeId}}`); }
         else if (b.pessoa_id) q = q.eq("pessoa_id", inteiro(b.pessoa_id, "Pessoa"));
         const { data: es } = await q;
         const nm = await nomes((es ?? []).map((e: any) => e.pessoa_id));
-        return ok({ todos, eventos: (es ?? []).map((e: any) => ({ ...e, nome: nm.get(e.pessoa_id) ?? "—" })) }, H);
+        return ok({ todos, employeeId: c.employeeId, eventos: (es ?? []).map((e: any) => ({ ...e, nome: nm.get(e.pessoa_id) ?? "—" })) }, H);
       }
       case "agenda_salvar": {
         area("gestao_agenda");
@@ -316,22 +404,44 @@ Deno.serve(async (req) => {
         const ini = instante(cp.inicio, "Início"), fim = instante(cp.fim, "Fim");
         if (fim < ini) throw new Erro("O fim não pode ser antes do início.");
         const tipo = ["visita", "reuniao", "ligacao", "feira", "outro"].includes(cp.tipo) ? cp.tipo : "visita";
-        const row = { pessoa_id: pessoa, titulo, cliente: orNull(cp.cliente, 120), tipo, inicio: ini, fim, local: orNull(cp.local, 160), obs: orNull(cp.obs, 400) };
+        const parts = [...new Set((Array.isArray(cp.participantes) ? cp.participantes : []).map((x: unknown) => inteiro(x, "Participante")))].filter((x) => x !== pessoa).slice(0, 30) as number[];
+        const row = { pessoa_id: pessoa, titulo, cliente: orNull(cp.cliente, 120), tipo, inicio: ini, fim, local: orNull(cp.local, 160), obs: orNull(cp.obs, 400), participantes: parts };
+        let id: string;
+        let antigo: { pessoa_id: number; outlook_event_id: string | null } | null = null;
         if (cp.id) {
-          let q = supabase.from("gestao_agenda_eventos").update(row).eq("id", String(cp.id)).eq("cancelado", false);
-          if (!todos) q = q.eq("pessoa_id", c.employeeId!);
-          const { error } = await q; if (error) throw new Erro(error.message, 500);
+          const { data: ex } = await supabase.from("gestao_agenda_eventos").select("pessoa_id, outlook_event_id").eq("id", String(cp.id)).eq("cancelado", false).maybeSingle();
+          if (!ex) throw new Erro("Compromisso não encontrado.", 404);
+          if (!todos && ex.pessoa_id !== c.employeeId) throw new Erro("Sem permissão", 403);
+          antigo = ex as any;
+          const { error } = await supabase.from("gestao_agenda_eventos").update(row).eq("id", String(cp.id)); if (error) throw new Erro(error.message, 500);
+          id = String(cp.id);
         } else {
-          const { error } = await supabase.from("gestao_agenda_eventos").insert({ ...row, criado_por: c.username });
+          const { data: n, error } = await supabase.from("gestao_agenda_eventos").insert({ ...row, criado_por: c.username }).select("id").single();
           if (error) throw new Erro(error.message, 500);
+          id = n.id;
         }
-        return ok({}, H);
+        // Outlook do dono do compromisso (best-effort): troca o evento antigo pelo novo
+        let calendar = "skipped";
+        try {
+          if (antigo?.outlook_event_id) { const o = await emailDe(antigo.pessoa_id); if (o) await apagarConvite(o.email, antigo.outlook_event_id); }
+          const org = await emailDe(pessoa);
+          const convidados = (await Promise.all(parts.map(emailDe))).filter((x): x is { email: string; nome: string } => !!x);
+          if (org) {
+            const corpo = [row.cliente ? "Cliente: " + row.cliente : "", row.local ? "Local: " + row.local : "", row.obs ?? "", "Agenda comercial · Portal BI MCPack"].filter(Boolean).join("\n");
+            const ev = await criarConvite(org.email, titulo + (row.cliente ? " · " + row.cliente : ""), row.local ?? "", ini, fim, convidados, corpo);
+            calendar = ev.status;
+            await supabase.from("gestao_agenda_eventos").update({ outlook_status: ev.status, outlook_event_id: ev.id ?? null }).eq("id", id);
+          }
+        } catch { calendar = "failed"; }
+        return ok({ calendar }, H);
       }
       case "agenda_cancelar": {
         area("gestao_agenda");
-        let q = supabase.from("gestao_agenda_eventos").update({ cancelado: true }).eq("id", String(b.id));
-        if (!c.areas.has("gestao_agenda_todos")) q = q.eq("pessoa_id", c.employeeId ?? -1);
-        await q;
+        const { data: ex } = await supabase.from("gestao_agenda_eventos").select("pessoa_id, outlook_event_id").eq("id", String(b.id)).maybeSingle();
+        if (!ex) throw new Erro("Compromisso não encontrado.", 404);
+        if (!c.areas.has("gestao_agenda_todos") && ex.pessoa_id !== c.employeeId) throw new Erro("Sem permissão", 403);
+        await supabase.from("gestao_agenda_eventos").update({ cancelado: true }).eq("id", String(b.id));
+        if (ex.outlook_event_id) { const o = await emailDe(ex.pessoa_id); if (o) await apagarConvite(o.email, ex.outlook_event_id); }
         return ok({}, H);
       }
 
@@ -402,36 +512,131 @@ Deno.serve(async (req) => {
         return ok({}, H);
       }
 
-      // ── ponto / banco de horas ──
+      // ── ponto (somente leitura; virá do sistema de ponto eletrônico) ──
       case "ponto_resumo": {
         area("gestao_ponto");
-        const { data: ls } = await supabase.from("gestao_ponto_banco").select("*").eq("cancelado", false).order("data", { ascending: false }).order("criado_em", { ascending: false }).limit(1000);
+        let q = supabase.from("gestao_ponto_banco").select("*").eq("cancelado", false).order("data", { ascending: false }).order("criado_em", { ascending: false }).limit(1000);
+        if (!gestor) q = q.eq("pessoa_id", c.employeeId ?? -1);
+        const { data: ls } = await q;
         const nm = await nomes((ls ?? []).map((l: any) => l.pessoa_id));
         const saldo = new Map<number, number>();
         (ls ?? []).forEach((l: any) => saldo.set(l.pessoa_id, (saldo.get(l.pessoa_id) ?? 0) + l.minutos));
         return ok({
+          gestor, conectado: false,
           saldos: [...saldo.entries()].map(([id, minutos]) => ({ pessoa_id: id, nome: nm.get(id) ?? "—", minutos })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
           lancamentos: (ls ?? []).slice(0, 150).map((l: any) => ({ ...l, nome: nm.get(l.pessoa_id) ?? "—" })),
         }, H);
       }
-      case "ponto_lancar": {
-        area("gestao_ponto");
-        const pessoa = inteiro(b.pessoa_id, "Pessoa"); await pessoaExiste(pessoa);
-        const tipo = String(b.tipo);
-        if (!["hora_extra", "compensacao", "ajuste"].includes(tipo)) throw new Erro("Tipo inválido.");
-        let min = Math.round(Number(String(b.minutos).replace(",", ".")));
-        if (!isFinite(min) || min === 0 || Math.abs(min) > 24 * 60) throw new Erro("Informe os minutos (até 24 h).");
-        min = tipo === "ajuste" ? min : tipo === "hora_extra" ? Math.abs(min) : -Math.abs(min);
-        const { data: n, error } = await supabase.from("gestao_ponto_banco").insert({ pessoa_id: pessoa, data: data(b.data, true), minutos: min, tipo, obs: orNull(b.obs, 200), criado_por: c.username }).select("id").single();
+
+      // ── humor diário ("Como estou hoje") ──
+      case "humor_meu": {
+        area("gestao_humor");
+        if (!c.employeeId) throw new Erro("Seu usuário não está ligado a um cadastro de pessoa.");
+        const { data: hs } = await supabase.from("gestao_humor").select("data, nivel, comentario").eq("pessoa_id", c.employeeId).order("data", { ascending: false }).limit(30);
+        return ok({ hoje: hojeBR(), historico: hs ?? [] }, H);
+      }
+      case "humor_registrar": {
+        area("gestao_humor");
+        const pessoa = gestor && b.pessoa_id ? inteiro(b.pessoa_id, "Pessoa") : c.employeeId;
+        if (!pessoa) throw new Erro("Seu usuário não está ligado a um cadastro de pessoa.");
+        await pessoaExiste(pessoa);
+        const nivel = inteiro(b.nivel, "Nível"); if (nivel < 1 || nivel > 5) throw new Erro("Escolha uma carinha.");
+        const { error } = await supabase.from("gestao_humor").upsert({ pessoa_id: pessoa, data: hojeBR(), nivel, comentario: orNull(b.comentario, 400), registrado_por: c.username }, { onConflict: "pessoa_id,data" });
         if (error) throw new Erro(error.message, 500);
-        await audit("lancar_banco_horas", "ponto", n.id, { pessoa_id: pessoa, minutos: min, tipo });
         return ok({}, H);
       }
-      case "ponto_cancelar": {
-        area("gestao_ponto");
-        await supabase.from("gestao_ponto_banco").update({ cancelado: true }).eq("id", String(b.id));
-        await audit("cancelar_banco_horas", "ponto", String(b.id));
+      case "humor_relatorio": {
+        area("gestao_adm");
+        const dia = data(b.dia) ?? hojeBR();
+        const ini = new Date(dia + "T00:00:00Z"); ini.setUTCDate(ini.getUTCDate() - 29);
+        const { data: hs } = await supabase.from("gestao_humor").select("pessoa_id, data, nivel, comentario").gte("data", ini.toISOString().slice(0, 10)).lte("data", dia).order("data", { ascending: false }).limit(3000);
+        const nm = await nomes((hs ?? []).map((h: any) => h.pessoa_id));
+        const { data: ps } = await supabase.from("odoo_hr_employee").select("id, department_name").in("id", [...new Set((hs ?? []).map((h: any) => h.pessoa_id))]);
+        const dep = new Map((ps ?? []).map((x: any) => [x.id, x.department_name]));
+        const reg = (hs ?? []).map((h: any) => ({ ...h, nome: nm.get(h.pessoa_id) ?? "—", dep: dep.get(h.pessoa_id) ?? null }));
+        const { count: ativos } = await supabase.from("odoo_hr_employee").select("id", { count: "exact", head: true }).eq("active", true);
+        return ok({ dia, ativos: ativos ?? 0, registros: reg }, H);
+      }
+
+      // ── documentos e certificados ──
+      case "docs_listar": {
+        area("gestao_docs");
+        const { data: ds } = await supabase.from("gestao_pessoa_documentos").select("*").eq("cancelado", false).order("validade", { ascending: true, nullsFirst: false }).limit(2000);
+        const nm = await nomes((ds ?? []).map((d: any) => d.pessoa_id));
+        const { data: tec } = await supabase.from("odoo_hr_employee").select("id, name, department_name").eq("active", true).in("department_name", ["Team Service", "Engineering", "Engenharia", "Logistic", "After Sales"]).order("name");
+        return ok({ hoje: hojeBR(), tecnicos: tec ?? [], docs: (ds ?? []).map((d: any) => ({ ...d, nome: nm.get(d.pessoa_id) ?? "—", tem_arquivo: !!d.arquivo_path, arquivo_path: undefined })) }, H);
+      }
+      case "docs_salvar": {
+        area("gestao_docs");
+        const pessoa = inteiro(b.pessoa_id, "Pessoa"); await pessoaExiste(pessoa);
+        const tipo = txt(b.tipo, 30); if (!tipo) throw new Erro("Escolha o tipo do documento.");
+        const arq = b.arquivo_b64 ? await guardarArquivo(`docs/${pessoa}`, b.arquivo_b64, true, 1_500_000) : null;
+        const emissao = data(b.emissao), validade = data(b.validade);
+        if (emissao && validade && validade < emissao) throw new Erro("A validade não pode ser antes da emissão.");
+        const { data: n, error } = await supabase.from("gestao_pessoa_documentos").insert({ pessoa_id: pessoa, tipo, titulo: orNull(b.titulo, 120), emissao, validade, arquivo_path: arq, criado_por: c.username }).select("id").single();
+        if (error) { if (arq) await supabase.storage.from(BUCKET).remove([arq]); throw new Erro(error.message, 500); }
+        await audit("criar_documento_pessoa", "documento", n.id, { pessoa_id: pessoa, tipo });
         return ok({}, H);
+      }
+      case "docs_validar": {
+        area("gestao_docs");
+        const val = b.validado !== false;
+        await supabase.from("gestao_pessoa_documentos").update({ validado: val, validado_por: val ? c.username : null, validado_em: val ? new Date().toISOString() : null }).eq("id", String(b.id));
+        await audit(val ? "validar_documento_pessoa" : "desvalidar_documento_pessoa", "documento", String(b.id));
+        return ok({}, H);
+      }
+      case "docs_cancelar": {
+        area("gestao_docs");
+        await supabase.from("gestao_pessoa_documentos").update({ cancelado: true }).eq("id", String(b.id));
+        await audit("cancelar_documento_pessoa", "documento", String(b.id));
+        return ok({}, H);
+      }
+      case "docs_url": {
+        area("gestao_docs");
+        const { data: r } = await supabase.from("gestao_pessoa_documentos").select("arquivo_path").eq("id", String(b.id)).maybeSingle();
+        if (!r?.arquivo_path) throw new Erro("Sem arquivo.", 404);
+        return ok({ url: await urlAssinada(r.arquivo_path) }, H);
+      }
+
+      // ── visão do gestor (ADM) ──
+      case "adm_resumo": {
+        area("gestao_adm");
+        const hoje = hojeBR(), agora = new Date().toISOString();
+        const em7 = new Date(Date.now() + 7 * 86400_000).toISOString();
+        const [vi, ve, rs, ag, sa, ho, dc, tec] = await Promise.all([
+          supabase.from("gestao_viagens").select("id, pessoa_id, destino, data_ida, passagem_comprada_em").eq("cancelada", false).gte("data_ida", hoje).limit(300),
+          supabase.from("gestao_veiculos").select("id, placa, modelo, km_atual, proxima_manutencao_data, proxima_manutencao_km").eq("ativo", true),
+          supabase.from("gestao_veiculo_reservas").select("id, veiculo_id, pessoa_id, inicio, fim").eq("cancelada", false).gte("fim", agora).lt("inicio", em7).limit(100),
+          supabase.from("gestao_agenda_eventos").select("id, pessoa_id, titulo, inicio, fim").eq("cancelado", false).gte("fim", agora).lt("inicio", em7).limit(300),
+          supabase.from("gestao_sala_reservas").select("id, sala_id, titulo, inicio, fim, pessoa_id").eq("cancelada", false).gte("fim", agora).lt("inicio", new Date(Date.now() + 86400_000).toISOString()).limit(100),
+          supabase.from("gestao_humor").select("pessoa_id, nivel").eq("data", hoje),
+          supabase.from("gestao_pessoa_documentos").select("id, pessoa_id, tipo, validade, validado").eq("cancelado", false),
+          supabase.from("odoo_hr_employee").select("id", { count: "exact", head: true }).eq("active", true),
+        ]);
+        const viagens = (vi.data ?? []).map((v: any) => {
+          const dias = diasEntre(hoje, v.data_ida);
+          const estado = v.passagem_comprada_em ? (diasEntre(v.passagem_comprada_em, v.data_ida) >= 15 ? "ok" : "fora") : (dias < 15 ? "fora" : "sem");
+          return { id: v.id, estado };
+        });
+        const carros = (ve.data ?? []).map((v: any) => {
+          const d = v.proxima_manutencao_data ? diasEntre(hoje, v.proxima_manutencao_data) : null;
+          const kmRest = v.proxima_manutencao_km != null && v.km_atual != null ? v.proxima_manutencao_km - v.km_atual : null;
+          const alerta = (d !== null && d < 0) || (kmRest !== null && kmRest < 0) ? "vencida" : ((d !== null && d <= 30) || (kmRest !== null && kmRest <= 1000)) ? "perto" : null;
+          return { id: v.id, placa: v.placa, modelo: v.modelo, alerta, dias: d, km_restante: kmRest };
+        });
+        const emUso = (rs.data ?? []).filter((r: any) => r.inicio <= agora && r.fim >= agora).length;
+        const docs = (dc.data ?? []).map((d: any) => ({ estado: !d.validado ? "pendente" : "", venc: d.validade ? diasEntre(hoje, d.validade) : null }));
+        const hum = ho.data ?? [];
+        return ok({
+          hoje,
+          viagens: { total: viagens.length, fora: viagens.filter((x) => x.estado === "fora").length, sem: viagens.filter((x) => x.estado === "sem").length, ok: viagens.filter((x) => x.estado === "ok").length },
+          carros: { total: carros.length, alertas: carros.filter((x) => x.alerta).length, vencidas: carros.filter((x) => x.alerta === "vencida").length, em_uso: emUso, lista: carros.filter((x) => x.alerta) },
+          reservas_carro: (rs.data ?? []).length,
+          agenda: { semana: (ag.data ?? []).length, hoje: (ag.data ?? []).filter((e: any) => e.inicio.slice(0, 10) <= hoje && e.fim.slice(0, 10) >= hoje).length },
+          salas: { hoje: (sa.data ?? []).length },
+          humor: { respostas: hum.length, ativos: tec.count ?? 0, media: hum.length ? Math.round((hum.reduce((s: number, h: any) => s + h.nivel, 0) / hum.length) * 10) / 10 : null, baixo: hum.filter((h: any) => h.nivel <= 2).length },
+          docs: { total: docs.length, vencidos: docs.filter((d) => d.venc !== null && d.venc < 0).length, vencendo: docs.filter((d) => d.venc !== null && d.venc >= 0 && d.venc <= 30).length, pendentes: docs.filter((d) => d.estado === "pendente").length },
+        }, H);
       }
 
       default:
