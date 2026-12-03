@@ -39,7 +39,7 @@ const gKpi = (n, t) => '<div class="rhx-kpi"><b>' + n + '</b><small>' + esc(t) +
 const gPill = (cls, t) => '<span class="g-pill ' + cls + '">' + esc(t) + '</span>';
 const gTab = (cols, linhas, vazio) => linhas.length ? '<div class="table-scroll"><table class="admin-table"><thead><tr>' + cols.map(c => '<th>' + c + '</th>').join("") + '</tr></thead><tbody>' + linhas.join("") + '</tbody></table></div>' : '<div class="rh-vazio">' + esc(vazio) + '</div>';
 // ── Visualizações A/B/C por aba: a escolha fica salva por usuário (banco + navegador) ──
-const G_VIS_PADRAO = { adm: 2, viagens: 2, carros: 0, agenda: 0, salas: 0, ponto: 1, humor: 2, docs_cert: 0, consumo: 0 };
+const G_VIS_PADRAO = { adm: 2, viagens: 2, carros: 0, carregadores: 0, agenda: 0, salas: 0, ponto: 1, humor: 2, docs_cert: 0, consumo: 0 };
 const gRedraw = {};
 const gVisChave = k => "g_vis_" + ((gBoot && gBoot.employeeId) || "u") + "_" + k;
 function gVisPref(key) {
@@ -96,7 +96,7 @@ function gArquivoB64(file, maxBytes) {
 
 function gestaoAbrir(key, c) {
   gFA = gFiltro && gFiltro.key === key ? gFiltro : null; gFiltro = null;
-  const fn = { adm: gRenderAdm, viagens: gRenderViagens, carros: gRenderCarros, agenda: gRenderAgenda, salas: gRenderSalas, ponto: gRenderPonto, humor: gRenderHumor, docs_cert: gRenderDocs, consumo: gRenderConsumo }[key];
+  const fn = { adm: gRenderAdm, viagens: gRenderViagens, carros: gRenderCarros, carregadores: gRenderCarregadores, agenda: gRenderAgenda, salas: gRenderSalas, ponto: gRenderPonto, humor: gRenderHumor, docs_cert: gRenderDocs, consumo: gRenderConsumo }[key];
   return fn(c);
 }
 
@@ -842,7 +842,7 @@ async function gRenderConsumo(c) {
   const topLuz = [["Ar-condicionado", 38], ["Máquinas e bancadas de teste", 31], ["Iluminação", 14], ["Escritório (computadores)", 11], ["Outros", 6]];
   const cx = 68;
   const aviso = '<div class="g-aviso warn">Tela de exemplo. Os números abaixo são fictícios, só para validar o desenho. A leitura real (hidrômetro, medidor de energia ou lançamento da conta) será ligada depois que você aprovar.</div>';
-  const kpis = '<div class="g-grid">'
+  const kpis = '<div class="g-kpis">'
     + '<div class="g-kpi ok"><span class="g-kpi-n">129 m³</span><span class="g-kpi-t">Água no mês</span><small>−6,5% vs mês anterior</small></div>'
     + '<div class="g-kpi warn"><span class="g-kpi-n">5.990 kWh</span><span class="g-kpi-t">Energia no mês</span><small>−5,7% vs mês anterior</small></div>'
     + '<div class="g-kpi"><span class="g-kpi-n">R$ 9.870</span><span class="g-kpi-t">Custo estimado do mês</span><small>água R$ 1.480 · energia R$ 8.390</small></div>'
@@ -877,4 +877,98 @@ async function gRenderConsumo(c) {
     c.innerHTML = aviso + kpis + '<div class="admin-card">' + gCabeca("Água e energia", gVisBar("consumo", ["Curvas", "Cartões", "Tabela"])) + '</div>' + [A, B, C][v]();
   };
   gRedraw.consumo = desenhar; desenhar();
+}
+
+
+// ───────────── Carregadores elétricos ─────────────
+let gCg = null, gCgDia = null, gCgC = null;
+const G_CG_HORAS = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
+async function gRenderCarregadores(c) {
+  await gBase();
+  if (!gCgDia) gCgDia = gHoje();
+  gCgC = c; gRedraw.carregadores = () => gCgDesenhar(gCgC);
+  gCg = await gCall("carregador_listar", { de: gParaIso(gCgDia + "T00:00"), ate: gParaIso(gSomaDias(gCgDia, 1) + "T00:00") });
+  gCgDesenhar(c);
+}
+const gCgManut = (x, hoje) => !!x.manutencao_ate && x.manutencao_ate >= hoje;
+function gCgDiaSet(d) { if (!d) return; gCgDia = d; gRecarregar("carregadores"); }
+function gCgDesenhar(c) {
+  const b = gBoot, r = gCg, agora = r.agora;
+  const uso = id => r.em_uso.find(x => x.carregador_id === id);
+  const resHoje = id => r.reservas.filter(x => x.carregador_id === id && x.fim > agora).length;
+  const nomeCg = id => { const x = r.carregadores.find(y => y.id === id); return x ? x.nome : "Posto externo"; };
+  const nomeCarro = id => { const v = r.veiculos.find(x => x.id === id); return v ? v.modelo + " · " + v.placa : "—"; };
+  const status = x => gCgManut(x, r.hoje) ? gPill("warn", "Manutenção") : uso(x.id) ? gPill("bad", "Em uso") : gPill("ok", "Livre");
+  const kwhMes = r.registros.reduce((t, x) => t + (Number(x.quantidade) || 0), 0), custo = r.registros.reduce((t, x) => t + (Number(x.valor) || 0), 0);
+  const livres = r.carregadores.filter(x => !gCgManut(x, r.hoje) && !uso(x.id)).length;
+  const kp = '<div class="rhx-kpis">' + (b.gestor
+    ? gKpi(r.carregadores.filter(x => !gCgManut(x, r.hoje)).length, "Carregadores ativos") + gKpi(livres, "Livres agora") + gKpi(kwhMes.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " kWh", "Carregados no mês") + gKpi(gMoney(custo), "Custo lançado no mês")
+    : gKpi(r.reservas.filter(x => x.pessoa_id === r.employeeId && x.fim > agora).length, "Minhas reservas") + gKpi(livres, "Carregadores livres agora") + gKpi(kwhMes.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " kWh", "Carregados por mim no mês") + gKpi(gMoney(custo), "Meu custo no mês")) + '</div>';
+  const cards = r.carregadores.map(x => {
+    const u = uso(x.id), n = resHoje(x.id);
+    return '<div class="g-card"><div class="g-card-t"><strong>' + esc(x.nome) + '</strong>' + status(x) + '</div>'
+      + '<div class="adm-nome">' + esc([x.local, x.potencia_kw != null ? String(x.potencia_kw).replace(".", ",") + " kW " + x.corrente.toUpperCase() : "", x.conector].filter(Boolean).join(" · ") || "Sem detalhes") + '</div>'
+      + '<div class="adm-nome">' + (gCgManut(x, r.hoje) ? "Indisponível até " + gDia(x.manutencao_ate) : u ? esc(u.nome) + " · até " + gHora(u.fim) : n ? n + " reserva(s) a partir de agora" : "Sem reservas pela frente") + '</div>'
+      + '<div class="g-card-b">' + (gCgManut(x, r.hoje) ? "" : gBtn("Reservar", "gCgReservar('" + x.id + "')")) + (b.gestor ? gBtn("Editar", "gCgForm('" + x.id + "')") : "") + '</div></div>';
+  }).join("") || '<div class="rh-vazio">Nenhum carregador cadastrado ainda.</div>';
+  const dias = [0, 1, 2, 3, 4, 5, 6].map(i => gSomaDias(r.hoje, i)).map(d => '<button type="button" class="' + (d === gCgDia ? "on" : "") + '" onclick="gCgDiaSet(\'' + d + '\')">' + gDM(d) + '</button>').join("");
+  const ms = h => new Date(gParaIso(gCgDia + "T" + h)).getTime();
+  const lin = r.carregadores.map(x => '<div class="gv-r">' + esc(x.nome) + '</div>' + G_CG_HORAS.map(h => {
+    const i = ms(h), f = i + 3600000;
+    if (gCgManut(x, r.hoje)) return '<div class="gv-pass"><small>manut.</small></div>';
+    const rs = r.reservas.filter(y => y.carregador_id === x.id && new Date(y.inicio).getTime() < f && new Date(y.fim).getTime() > i);
+    if (rs.length) return '<div>' + rs.map(y => '<span class="gv-chip brand" title="' + esc(y.nome + " · " + gHora(y.inicio) + "–" + gHora(y.fim)) + '"><b>' + esc(y.nome.split(" ")[0]) + '</b></span>').join("") + '</div>';
+    return f <= Date.now() ? '<div class="gv-pass"></div>' : '<div><button type="button" class="gv-livre" onclick="gCgReservar(\'' + x.id + '\',\'' + h + '\')">livre</button></div>';
+  }).join("")).join("");
+  const grade = '<div class="admin-card">' + gCabeca("Reservas de " + gDia(gCgDia), b.gestor ? gBtn("+ Novo carregador", "gCgForm()", "btn-add") : "")
+    + '<div class="g-dias">' + dias + '<input type="date" value="' + gCgDia + '" onchange="gCgDiaSet(this.value)" aria-label="Escolher outro dia"></div>'
+    + (r.carregadores.length ? '<div class="table-scroll"><div class="gv-tl" style="grid-template-columns:170px repeat(10,minmax(70px,1fr))"><div class="gv-h">Carregador</div>' + G_CG_HORAS.map(h => '<div class="gv-h">' + h + '</div>').join("") + lin + '</div></div><p class="g-nota">Clique em "livre" para reservar. Cinza = horário que já passou ou carregador em manutenção.</p>' : '<div class="rh-vazio">Cadastre o primeiro carregador para liberar as reservas.</div>') + '</div>';
+  const linR = r.reservas.filter(x => x.fim > agora).map(x => '<tr><td><strong>' + esc(nomeCg(x.carregador_id)) + '</strong></td><td>' + esc(x.nome) + '</td><td>' + esc(x.veiculo_id ? nomeCarro(x.veiculo_id) : "—") + '</td><td>' + gDH(x.inicio) + '</td><td>' + gDH(x.fim) + '</td><td>' + (b.gestor || x.pessoa_id === r.employeeId ? gBtn("Cancelar", "gCgCancelar('" + x.id + "')", "btn-delete") : "") + '</td></tr>');
+  const linG = r.registros.map(x => '<tr><td>' + gDia(x.data) + '</td><td><strong>' + esc(nomeCarro(x.veiculo_id)) + '</strong></td><td>' + esc(x.nome) + '</td><td>' + esc(nomeCg(x.carregador_id)) + '</td><td>' + (x.quantidade != null ? Number(x.quantidade).toLocaleString("pt-BR") : "—") + '</td><td>' + gMoney(x.valor) + '</td><td>' + (x.km != null ? x.km.toLocaleString("pt-BR") : "—") + '</td></tr>');
+  c.innerHTML = kp
+    + '<div class="admin-card">' + gCabeca(b.gestor ? "Carregadores da empresa" : "Carregadores da empresa · minha visão", gBtn("Lançar carregamento", "gCgLancar()", "btn-add")) + '<div class="g-cards">' + cards + '</div></div>'
+    + grade
+    + '<div class="admin-card">' + gCabeca("Próximas reservas") + gTab(["Carregador", "Quem", "Carro", "Início", "Fim", ""], linR, "Nenhuma reserva pela frente.") + '</div>'
+    + '<div class="admin-card">' + gCabeca(b.gestor ? "Carregamentos do mês" : "Meus carregamentos do mês") + gTab(["Data", "Carro", "Quem", "Onde", "kWh", "Valor", "Km"], linG, "Nenhum carregamento lançado neste mês.") + '</div>';
+}
+function gCgCancelar(id) { gAcao("carregadores", () => gCall("carregador_cancelar_reserva", { id }), "Cancelar esta reserva?"); }
+function gCgForm(id) {
+  const v = id ? gCg.carregadores.find(x => x.id === id) : {};
+  rhModalAbrir(id ? "Editar carregador" : "Novo carregador", gGrid(
+    gF("nome", "Nome", gIn("nome", "text", v.nome, 'maxlength="60"')) + gF("local", "Local (unidade, vaga)", gIn("local", "text", v.local, 'maxlength="120"'))
+    + gF("pot", "Potência (kW)", gIn("pot", "text", v.potencia_kw, 'inputmode="decimal"')) + gF("cor", "Corrente", gSel("cor", gOpts([["ac", "AC"], ["dc", "DC"]], v.corrente || "ac")))
+    + gF("con", "Conector", gIn("con", "text", v.conector, 'maxlength="40" placeholder="Tipo 2"')) + gF("man", "Em manutenção até", gIn("man", "date", v.manutencao_ate || ""))
+    + (id ? '<div class="g-f full"><button type="button" class="btn-delete" onclick="gCgDesativar(\'' + id + '\')">Tirar da lista</button></div>' : "")), "Salvar", async () => {
+    await gCall("carregador_salvar", { campos: { id, nome: gV("nome"), local: gV("local"), potencia_kw: gV("pot"), corrente: gV("cor"), conector: gV("con"), manutencao_ate: gV("man") } });
+    gRecarregar("carregadores");
+  });
+}
+function gCgDesativar(id) { if (!confirm("Tirar este carregador da lista? O histórico fica guardado.")) return; rhModalFechar(); gAcao("carregadores", () => gCall("carregador_desativar", { id })); }
+function gCgReservar(id, h) {
+  const b = gBoot, r = gCg, ini = h || "09:00", fim = G_CG_HORAS[G_CG_HORAS.indexOf(ini) + 1] || "18:00";
+  rhModalAbrir("Reservar carregador", gGrid(
+    gF("cg", "Carregador", gSel("cg", gOpts(r.carregadores.filter(x => !gCgManut(x, r.hoje)).map(x => [x.id, x.nome]), id)))
+    + gF("car", "Carro (opcional)", gSel("car", gOpts(r.veiculos.map(v => [v.id, v.modelo + " · " + v.placa]), "", "—")))
+    + gF("dia", "Dia", gIn("dia", "date", gCgDia)) + (b.gestor ? gF("pessoa", "Quem vai carregar", gSel("pessoa", gPessoasOpts(b, b.employeeId, "—"))) : "")
+    + gF("ini", "Início", gIn("ini", "time", ini)) + gF("fim", "Fim", gIn("fim", "time", fim))), "Reservar", async () => {
+    const dia = gV("dia");
+    await gCall("carregador_reservar", { carregador_id: gV("cg"), veiculo_id: gV("car") || undefined, pessoa_id: gV("pessoa") || undefined, inicio: gParaIso(dia + "T" + gV("ini")), fim: gParaIso(dia + "T" + gV("fim")) });
+    gCgDia = dia; gRecarregar("carregadores");
+  });
+}
+function gCgLancar() {
+  const b = gBoot, r = gCg;
+  if (!r.veiculos.length) { alert("Nenhum carro elétrico ou híbrido cadastrado. Cadastre o carro em Controle de carros com o tipo Elétrico ou Híbrido."); return; }
+  rhModalAbrir("Lançar carregamento", gGrid(
+    gF("car", "Carro", gSel("car", gOpts(r.veiculos.map(v => [v.id, v.modelo + " · " + v.placa]), "")))
+    + gF("cg", "Onde carregou", gSel("cg", gOpts(r.carregadores.map(x => [x.id, x.nome]), "", "Posto externo")))
+    + gF("data", "Data", gIn("data", "date", gHoje())) + gF("qtd", "kWh", gIn("qtd", "text", "", 'inputmode="decimal"'))
+    + gF("valor", "Valor (R$, zero se foi na empresa)", gIn("valor", "text", "", 'inputmode="decimal"')) + gF("km", "Km do painel", gIn("km", "number", "", 'min="0" inputmode="numeric"'))
+    + (b.gestor ? gF("pessoa", "Quem carregou", gSel("pessoa", gPessoasOpts(b, b.employeeId, "—"))) : "")
+    + gF("foto", "Foto da nota ou do display", '<input id="gf-foto" type="file" accept="image/*">', true)), "Salvar", async () => {
+    const f = document.getElementById("gf-foto").files[0];
+    const nota_b64 = f ? await gFotoB64(f, 1600, 850000) : null;
+    await gCall("carro_registro_criar", { veiculo_id: gV("car"), tipo: "carregamento", carregador_id: gV("cg") || undefined, data: gV("data"), valor: gV("valor"), km: gV("km"), quantidade: gV("qtd"), pessoa_id: gV("pessoa") || undefined, nota_b64 });
+    gRecarregar("carregadores");
+  });
 }

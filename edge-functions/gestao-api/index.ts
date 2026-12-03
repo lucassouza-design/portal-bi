@@ -1,4 +1,4 @@
-// Edge Function: gestao-api  (Portal BI > Gestão: viagens, carros, agenda comercial, salas, ponto, humor, documentos, visão ADM)
+// Edge Function: gestao-api  (Portal BI > Gestão: viagens, carros, carregadores, agenda comercial, salas, ponto, humor, documentos, visão ADM)
 // Gestor = área gestao_adm (vê tudo e cadastra); demais usuários veem e lançam só o que é seu.
 // Autenticação: JWT da portal-auth (mesmo JWT_SECRET). Autorização: usuario_areas (gestao_*).
 // Dados só via service_role; tabelas gestao_* têm RLS sem policies.
@@ -328,7 +328,7 @@ Deno.serve(async (req) => {
         return ok({}, H);
       }
       case "carro_registro_criar": {
-        area("gestao_carros");
+        if (String(b.tipo) === "carregamento" && c.areas.has("gestao_carregadores")) { /* quem tem a aba Carregadores pode lançar carregamento */ } else area("gestao_carros");
         const { data: v } = await supabase.from("gestao_veiculos").select("id, tipo, km_atual").eq("id", String(b.veiculo_id)).eq("ativo", true).maybeSingle();
         if (!v) throw new Erro("Carro não encontrado.", 404);
         const tipo = String(b.tipo);
@@ -342,6 +342,7 @@ Deno.serve(async (req) => {
         const { data: n, error } = await supabase.from("gestao_veiculo_registros").insert({
           veiculo_id: v.id, pessoa_id: pessoa, tipo, data: data(b.data, true), valor: valor(b.valor), km,
           quantidade: valor(b.quantidade), descricao: orNull(b.descricao), nota_path: nota, criado_por: c.username,
+          carregador_id: tipo === "carregamento" && b.carregador_id ? String(b.carregador_id) : null,
         }).select("id").single();
         if (error) { if (nota) await supabase.storage.from(BUCKET).remove([nota]); throw new Erro(error.message, 500); }
         const upd: Record<string, unknown> = {};
@@ -531,6 +532,82 @@ Deno.serve(async (req) => {
         await supabase.from("gestao_sala_reservas").update({ cancelada: true }).eq("id", String(b.id));
         if (rv?.outlook_event_id && rv.pessoa_id) { const org = await emailDe(rv.pessoa_id); if (org) await apagarConvite(org.email, rv.outlook_event_id); }
         await audit("cancelar_reserva_sala", "sala", String(b.id));
+        return ok({}, H);
+      }
+
+      // ── carregadores elétricos ──
+      case "carregador_listar": {
+        area("gestao_carregadores");
+        const de = instante(b.de, "Início"), ate = instante(b.ate, "Fim");
+        const mesIni = hojeBR().slice(0, 8) + "01";
+        let qr = supabase.from("gestao_veiculo_registros").select("id, veiculo_id, pessoa_id, data, valor, quantidade, km, carregador_id").eq("tipo", "carregamento").eq("cancelado", false).gte("data", mesIni).order("data", { ascending: false }).limit(300);
+        if (!gestor) qr = qr.eq("pessoa_id", c.employeeId ?? -1);
+        const [{ data: cs }, { data: rs }, { data: rg }, { data: vs }] = await Promise.all([
+          supabase.from("gestao_carregadores").select("*").eq("ativo", true).order("nome"),
+          supabase.from("gestao_carregador_reservas").select("*").eq("cancelada", false).lt("inicio", ate).gte("fim", de).order("inicio").limit(300),
+          qr,
+          supabase.from("gestao_veiculos").select("id, placa, modelo, tipo").eq("ativo", true).in("tipo", ["eletrico", "hibrido"]).order("modelo"),
+        ]);
+        const agora = new Date().toISOString();
+        const { data: emUso } = await supabase.from("gestao_carregador_reservas").select("carregador_id, pessoa_id, inicio, fim, veiculo_id").eq("cancelada", false).lte("inicio", agora).gte("fim", agora);
+        const nm = await nomes([...(rs ?? []).map((r: any) => r.pessoa_id), ...(rg ?? []).map((r: any) => r.pessoa_id), ...(emUso ?? []).map((r: any) => r.pessoa_id)]);
+        return ok({
+          agora, hoje: hojeBR(), gestor, employeeId: c.employeeId,
+          carregadores: cs ?? [], veiculos: vs ?? [],
+          reservas: (rs ?? []).map((r: any) => ({ ...r, nome: nm.get(r.pessoa_id) ?? "—" })),
+          em_uso: (emUso ?? []).map((r: any) => ({ ...r, nome: nm.get(r.pessoa_id) ?? "—" })),
+          registros: (rg ?? []).map((r: any) => ({ ...r, nome: nm.get(r.pessoa_id) ?? "—" })),
+        }, H);
+      }
+      case "carregador_salvar": {
+        area("gestao_carregadores"); soGestor();
+        const cp = b.campos ?? {};
+        const nome = txt(cp.nome, 60); if (nome.length < 2) throw new Erro("Informe o nome do carregador.");
+        const pot = cp.potencia_kw === "" || cp.potencia_kw == null ? null : valor(cp.potencia_kw);
+        const corrente = cp.corrente === "dc" ? "dc" : "ac";
+        const campos = { nome, local: orNull(cp.local, 120), potencia_kw: pot, corrente, conector: orNull(cp.conector, 40), manutencao_ate: data(cp.manutencao_ate) };
+        const { error } = cp.id
+          ? await supabase.from("gestao_carregadores").update(campos).eq("id", String(cp.id))
+          : await supabase.from("gestao_carregadores").insert(campos);
+        if (error) throw new Erro((error as any).code === "23505" ? "Já existe um carregador com este nome." : error.message, (error as any).code === "23505" ? 409 : 500);
+        await audit(cp.id ? "editar_carregador" : "criar_carregador", "carregador", String(cp.id ?? nome));
+        return ok({}, H);
+      }
+      case "carregador_desativar": {
+        area("gestao_carregadores"); soGestor();
+        await supabase.from("gestao_carregadores").update({ ativo: false }).eq("id", String(b.id));
+        await audit("desativar_carregador", "carregador", String(b.id));
+        return ok({}, H);
+      }
+      case "carregador_reservar": {
+        area("gestao_carregadores");
+        const pessoa = gestor && b.pessoa_id ? inteiro(b.pessoa_id, "Pessoa") : c.employeeId;
+        if (!pessoa) throw new Erro("Seu usuário não está ligado a um cadastro de pessoa.");
+        await pessoaExiste(pessoa);
+        const ini = instante(b.inicio, "Início"), fim = instante(b.fim, "Fim");
+        if (fim <= ini) throw new Erro("O fim precisa ser depois do início.");
+        const { data: cg } = await supabase.from("gestao_carregadores").select("id, manutencao_ate").eq("id", String(b.carregador_id)).eq("ativo", true).maybeSingle();
+        if (!cg) throw new Erro("Carregador não encontrado.", 404);
+        if (cg.manutencao_ate && cg.manutencao_ate >= hojeBR()) throw new Erro("Este carregador está em manutenção até " + cg.manutencao_ate.split("-").reverse().join("/") + ".", 409);
+        let veic: string | null = null;
+        if (b.veiculo_id) {
+          const { data: v } = await supabase.from("gestao_veiculos").select("id, tipo").eq("id", String(b.veiculo_id)).eq("ativo", true).maybeSingle();
+          if (!v || v.tipo === "combustao") throw new Erro("Escolha um carro elétrico ou híbrido.");
+          veic = v.id;
+        }
+        const { data: choque } = await supabase.from("gestao_carregador_reservas").select("id").eq("carregador_id", cg.id).eq("cancelada", false).lt("inicio", fim).gt("fim", ini).limit(1);
+        if (choque && choque.length) throw new Erro("Este carregador já está reservado nesse horário.", 409);
+        const { data: n, error } = await supabase.from("gestao_carregador_reservas").insert({ carregador_id: cg.id, pessoa_id: pessoa, veiculo_id: veic, inicio: ini, fim, criado_por: c.username }).select("id").single();
+        if (error) throw new Erro(error.message, 500);
+        await audit("reservar_carregador", "carregador", n.id);
+        return ok({}, H);
+      }
+      case "carregador_cancelar_reserva": {
+        area("gestao_carregadores");
+        let q = supabase.from("gestao_carregador_reservas").update({ cancelada: true }).eq("id", String(b.id));
+        if (!gestor) q = q.eq("pessoa_id", c.employeeId ?? -1);
+        await q;
+        await audit("cancelar_reserva_carregador", "carregador", String(b.id));
         return ok({}, H);
       }
 
