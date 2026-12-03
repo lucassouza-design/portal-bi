@@ -925,11 +925,17 @@ function gCgDesenhar(c) {
     + (r.carregadores.length ? '<div class="table-scroll"><div class="gv-tl" style="grid-template-columns:170px repeat(10,minmax(70px,1fr))"><div class="gv-h">Carregador</div>' + G_CG_HORAS.map(h => '<div class="gv-h">' + h + '</div>').join("") + lin + '</div></div><p class="g-nota">Clique em "livre" para reservar. Cinza = horário que já passou ou carregador em manutenção.</p>' : '<div class="rh-vazio">Cadastre o primeiro carregador para liberar as reservas.</div>') + '</div>';
   const linR = r.reservas.filter(x => x.fim > agora).map(x => '<tr><td><strong>' + esc(nomeCg(x.carregador_id)) + '</strong></td><td>' + esc(x.nome) + '</td><td>' + esc(x.veiculo_id ? nomeCarro(x.veiculo_id) : "—") + '</td><td>' + gDH(x.inicio) + '</td><td>' + gDH(x.fim) + '</td><td>' + (b.gestor || x.pessoa_id === r.employeeId ? gBtn("Cancelar", "gCgCancelar('" + x.id + "')", "btn-delete") : "") + '</td></tr>');
   const linG = r.registros.map(x => '<tr><td>' + gDia(x.data) + '</td><td><strong>' + esc(nomeCarro(x.veiculo_id)) + '</strong></td><td>' + esc(x.nome) + '</td><td>' + esc(nomeCg(x.carregador_id)) + '</td><td>' + (x.quantidade != null ? Number(x.quantidade).toLocaleString("pt-BR") : "—") + '</td><td>' + gMoney(x.valor) + '</td><td>' + (x.km != null ? x.km.toLocaleString("pt-BR") : "—") + '</td></tr>');
-  c.innerHTML = kp
-    + '<div class="admin-card">' + gCabeca(b.gestor ? "Carregadores da empresa" : "Carregadores da empresa · minha visão", gBtn("Lançar carregamento", "gCgLancar()", "btn-add")) + '<div class="g-cards">' + cards + '</div></div>'
-    + grade
-    + '<div class="admin-card">' + gCabeca("Próximas reservas") + gTab(["Carregador", "Quem", "Carro", "Início", "Fim", ""], linR, "Nenhuma reserva pela frente.") + '</div>'
-    + '<div class="admin-card">' + gCabeca(b.gestor ? "Carregamentos do mês" : "Meus carregamentos do mês") + gTab(["Data", "Carro", "Quem", "Onde", "kWh", "Valor", "Km"], linG, "Nenhum carregamento lançado neste mês.") + '</div>';
+  const visBar = gVisBar("carregadores", ["Cartões", "Agenda do dia", "Lista e histórico"]);
+  const novoBtn = b.gestor ? gBtn("+ Novo carregador", "gCgForm()", "btn-add") : "";
+  const cabCards = '<div class="admin-card">' + gCabeca(b.gestor ? "Carregadores da empresa" : "Carregadores da empresa · minha visão", visBar + gBtn("Lançar carregamento", "gCgLancar()", "btn-add") + novoBtn) + '<div class="g-cards">' + cards + '</div></div>';
+  const tabR = '<div class="admin-card">' + gCabeca("Próximas reservas") + gTab(["Carregador", "Quem", "Carro", "Início", "Fim", ""], linR, "Nenhuma reserva pela frente.") + '</div>';
+  const tabG = '<div class="admin-card">' + gCabeca(b.gestor ? "Carregamentos do mês" : "Meus carregamentos do mês") + gTab(["Data", "Carro", "Quem", "Onde", "kWh", "Valor", "Km"], linG, "Nenhum carregamento lançado neste mês.") + '</div>';
+  const linC = r.carregadores.map(x => '<tr><td><strong>' + esc(x.nome) + '</strong></td><td>' + esc(x.local || "—") + '</td><td>' + (x.potencia_kw != null ? String(x.potencia_kw).replace(".", ",") + " kW " + x.corrente.toUpperCase() : "—") + '</td><td>' + esc(x.conector || "—") + '</td><td>' + status(x) + '</td><td>' + (b.gestor ? gBtn("Editar", "gCgForm('" + x.id + "')") : "") + '</td></tr>');
+  const tabC = '<div class="admin-card">' + gCabeca("Carregadores") + gTab(["Nome", "Local", "Potência", "Conector", "Status", ""], linC, "Nenhum carregador cadastrado ainda.") + '</div>';
+  const vis = gVisPref("carregadores");
+  if (vis === 1) c.innerHTML = kp + grade.replace('<span style="display:flex;gap:8px;flex-wrap:wrap">', '<span style="display:flex;gap:8px;flex-wrap:wrap">' + visBar + gBtn("Lançar carregamento", "gCgLancar()", "btn-add"));
+  else if (vis === 2) c.innerHTML = kp + '<div class="admin-card">' + gCabeca("Reservas e carregamentos", visBar + gBtn("Lançar carregamento", "gCgLancar()", "btn-add") + novoBtn) + '</div>' + tabC + tabR + tabG;
+  else c.innerHTML = kp + cabCards + tabR;
 }
 function gCgCancelar(id) { gAcao("carregadores", () => gCall("carregador_cancelar_reserva", { id }), "Cancelar esta reserva?"); }
 function gCgForm(id) {
