@@ -179,7 +179,7 @@ Deno.serve(async (req) => {
         return ok({ areas, gestor, employeeId: c.employeeId, pessoas, vendedores: pessoas.filter((x: any) => x.dep === "Sales"), prefs }, H);
       }
       case "pref_salvar": {
-        const abas = ["adm", "viagens", "carros", "agenda", "salas", "ponto", "humor", "docs_cert", "consumo"];
+        const abas = ["adm", "viagens", "carros", "carregadores", "agenda", "salas", "ponto", "humor", "docs_cert", "consumo"];
         const visao = Number(b.visao);
         if (!abas.includes(b.aba) || ![0, 1, 2].includes(visao)) throw new Erro("Preferência inválida.");
         const { error } = await supabase.from("gestao_preferencias").upsert({ username: c.username, aba: b.aba, visao, atualizado_em: new Date().toISOString() });
