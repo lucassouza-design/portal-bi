@@ -14,9 +14,9 @@
 +        return err("Conta de colaborador inválida", corsHeaders, 400);
 +      }
 +      const password = body.newPassword;
-+      if (typeof password !== "string" || password.length < 12 || password.length > 128 ||
++      if (typeof password !== "string" || password.length < 8 || password.length > 128 ||
 +          password.trim() !== password || /^\d+$/.test(password)) {
-+        return err("Use de 12 a 128 caracteres e não use apenas números.", corsHeaders, 400);
++        return err("Use de 8 a 128 caracteres e não use apenas números.", corsHeaders, 400);
 +      }
 +
 +      const hash = await hashSenha(password);

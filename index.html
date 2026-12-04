@@ -884,8 +884,8 @@
     <h3 id="senha-inicial-title">Definir senha inicial</h3>
     <p>Conta: <strong id="senha-inicial-usuario"></strong></p>
     <p>A nova senha substitui a atual. Os acessos aos Dashboards não mudam.</p>
-    <div class="field"><label for="senha-inicial-valor">Nova senha (mínimo 12 caracteres)</label><input id="senha-inicial-valor" type="password" autocomplete="new-password" minlength="12" maxlength="128" required /></div>
-    <div class="field"><label for="senha-inicial-conf">Confirmar nova senha</label><input id="senha-inicial-conf" type="password" autocomplete="new-password" minlength="12" maxlength="128" required /></div>
+    <div class="field"><label for="senha-inicial-valor">Nova senha (mínimo 8 caracteres)</label><input id="senha-inicial-valor" type="password" autocomplete="new-password" minlength="8" maxlength="128" required /></div>
+    <div class="field"><label for="senha-inicial-conf">Confirmar nova senha</label><input id="senha-inicial-conf" type="password" autocomplete="new-password" minlength="8" maxlength="128" required /></div>
     <p id="senha-inicial-erro" role="alert" hidden></p>
     <div class="modal-footer">
       <button type="button" class="btn-cancel" id="senha-inicial-cancelar">Cancelar</button>
@@ -2289,8 +2289,8 @@ senhaInicialForm.addEventListener("submit", async ev => {
   const falha = mensagem => { erro.textContent = mensagem; erro.hidden = false; };
   erro.hidden = true;
   if (senha !== conf) return falha("As senhas não conferem.");
-  if (senha.length < 12 || senha.length > 128 || senha.trim() !== senha || /^\d+$/.test(senha)) {
-    return falha("Use de 12 a 128 caracteres e não use apenas números.");
+  if (senha.length < 8 || senha.length > 128 || senha.trim() !== senha || /^\d+$/.test(senha)) {
+    return falha("Use de 8 a 128 caracteres e não use apenas números.");
   }
   senhaInicialSalvar.disabled = true;
   senhaInicialCancelar.disabled = true;

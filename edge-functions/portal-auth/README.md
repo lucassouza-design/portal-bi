@@ -3,6 +3,7 @@
 A ação administrativa `admin_set_initial_password` é separada de `admin_save`.
 Ela usa a autenticação e o HMAC que já existem no `portal-auth`. A única
 mutação é `usuarios_portal.senha_hash` de uma conta ativa de colaborador.
+A senha deve ter de 8 a 128 caracteres e não pode conter apenas números.
 Não habilita troca obrigatória no próximo login, nem envia e-mail.
 
 O código integral do `portal-auth` é mantido no Supabase. Aplique

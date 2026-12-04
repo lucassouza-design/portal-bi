@@ -8,7 +8,7 @@ const added = patch.split('\n').filter(l => l.startsWith('+') && !l.startsWith('
 const run = new Function('body','rawToken','requireAdmin','hashSenha','supabase','ok','err','corsHeaders',
   'return (async()=>{const action=body.action;' + added + '})()');
 
-const pw = 'Teste-Ficticio!135';
+const pw = 'Teste!42';
 const fixtures = [
   { id: 1, ativo: true, is_admin: true, senha_hash: 'antes' },
   { id: 2, ativo: true, is_admin: false, senha_hash: 'antes' },
@@ -50,8 +50,8 @@ test('bloqueia sessão sem autorização sem tocar no banco', async () => {
     const x=tryIt(token,2,pw); assert.equal((await x.check).status,403); assert.equal(x.operations.length,0);
   }
 });
-test('não aceita PIN, senha vazia nem alteração do próprio administrador', async () => {
-  for (const [id,p] of [[2,'1234'],[2,''],[2,'123456789012'],[1,pw]]) {
+test('não aceita PIN, senha curta, senha vazia nem alteração do próprio administrador', async () => {
+  for (const [id,p] of [[2,'1234'],[2,''],[2,'Teste!4'],[2,'123456789012'],[1,pw]]) {
     const x=tryIt('ficticio-admin',id,p); assert.equal((await x.check).status,400); assert.equal(x.operations.length,0);
   }
 });
