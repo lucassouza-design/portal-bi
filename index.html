@@ -1149,8 +1149,7 @@ const ICONES = {
 function svgIcone(n) {
   if (n === "mia") return '<img src="https://srv2004542.hstgr.cloud/mia-avatar.jpg?v=2" alt="" width="24" height="24" style="border-radius:50%;object-fit:cover;flex:none">';
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONES[n] || "") + '</svg>'; }
-// Prévia visual: sem dados pessoais ou operações de reserva. Não é autorização de API.
-function massagemPreviewPermitida() { return !!currentToken && ["lucas.souza","lucas.souza@mcpack.com.br","vania.vasconcellos"].includes(String(currentUser || "").toLowerCase()); }
+function massagemDisponivel() { return !!currentToken; }
 function entradasDisponiveis() {
   const e = [];
   if (rhAreas.includes("colaborador")) e.push("colab");
@@ -1159,7 +1158,7 @@ function entradasDisponiveis() {
   if (temMia()) e.push("mia");
   if (rhAreas.some(a => a.startsWith("gestao_"))) e.push("gestao");
   if (isAdmin()) e.push("admin");
-  if (massagemPreviewPermitida()) e.push("massagem");
+  if (massagemDisponivel()) e.push("massagem");
   return e;
 }
 let menuGrupo = null, menuAtivo = null;
@@ -1174,7 +1173,7 @@ function gruposMenu() {
   if (dashboards.length) g.push({ k: "dash", t: "Dashboards", r: "Dashb.", i: "chart", itens: dashboards.sort((a, b) => a.label.localeCompare(b.label, "pt-BR", { sensitivity: "base" })).map(pg => ({ k: "dash:" + pg.key, l: pg.label, i: "chart", fn: () => abrirPagina(pg.key) })) });
   if (temMia()) g.push({ k: "mia", t: "Mia", r: "Mia", i: "mia", itens: [{ k: "mia", l: "Mia", i: "mia", fn: abrirMia }] });
   if (isAdmin()) g.push({ k: "admin", t: "Acessos", r: "Acessos", i: "shield", itens: [{ k: "admin", l: "Usuários e acessos", i: "shield", fn: irParaAdmin }] });
-  if (massagemPreviewPermitida()) g.push({ k: "massagem", t: "Massagem", r: "Mass.", i: "wellness", itens: [{ k: "massagem", l: "Massagem e bem-estar", i: "wellness", fn: abrirMassagem }] });
+  if (massagemDisponivel()) g.push({ k: "massagem", t: "Massagem", r: "Mass.", i: "wellness", itens: [{ k: "massagem", l: "Massagem e bem-estar", i: "wellness", fn: abrirMassagem }] });
   const az = (a,b) => a.localeCompare(b, "pt-BR", { sensitivity: "base", numeric: true });
   g.forEach(grupo => grupo.itens.sort((a,b) => az(a.l,b.l)));
   return g.sort((a,b) => az(a.t,b.t));
@@ -1313,7 +1312,7 @@ function mostrarHub() {
   }).join("");
 }
 let massagemTimer=null, massagemEscolha=null, massagemBusy=false;
-async function massagemAcao(c,action){if(massagemBusy||!massagemPreviewPermitida())return;const d=c._massagemStatus;if(!d?.week)return;if(action==="book"&&(!d.can_book||!d.available_slots.includes(massagemEscolha)))return;if(action==="cancel"&&d.mine==null)return; if(action==="cancel"&&!window.confirm("Cancelar seu agendamento?"))return;if(action==="decline"&&!window.confirm("Confirmar que você não deseja agendar massagem nesta semana?"))return;massagemBusy=true; c.querySelectorAll("#massagem-grid button").forEach(b=>b.disabled=true);const btnId={book:"#massagem-confirmar",cancel:"#massagem-cancelar",decline:"#massagem-cancelar"}[action],btn=btnId&&c.querySelector(btnId),btnTxt=btn&&btn.textContent;if(btn){btn.classList.add("is-loading");btn.textContent=action==="book"?"Enviando…":"Cancelando…";}massagemFeedback(c,"");try{const r=await fetch("https://igsoruvlyvydocdfatde.supabase.co/functions/v1/massagem-api",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+currentToken},body:JSON.stringify({action,date:d.week.date,slot:massagemEscolha})});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||"Não foi possível concluir.");const slotBook=massagemEscolha;massagemEscolha=null;if(action==="book"){if(j.calendar==="created")massagemFeedback(c,"Agendamento confirmado e evento adicionado ao seu Outlook.","ok");else massagemOutlook(c,slotBook);}else massagemFeedback(c,{cancel:"Agendamento cancelado.",decline:"Resposta registrada."}[action]||"Pronto.","ok");}catch(e){massagemFeedback(c,e.message||"Não foi possível concluir.","err");}finally{massagemBusy=false;if(btn){btn.classList.remove("is-loading");btn.textContent=btnTxt;}await massagemCarregarStatus(c);}}
+async function massagemAcao(c,action){if(massagemBusy||!massagemDisponivel())return;const d=c._massagemStatus;if(!d?.week)return;if(action==="book"&&(!d.can_book||!d.available_slots.includes(massagemEscolha)))return;if(action==="cancel"&&d.mine==null)return; if(action==="cancel"&&!window.confirm("Cancelar seu agendamento?"))return;if(action==="decline"&&!window.confirm("Confirmar que você não deseja agendar massagem nesta semana?"))return;massagemBusy=true; c.querySelectorAll("#massagem-grid button").forEach(b=>b.disabled=true);const btnId={book:"#massagem-confirmar",cancel:"#massagem-cancelar",decline:"#massagem-cancelar"}[action],btn=btnId&&c.querySelector(btnId),btnTxt=btn&&btn.textContent;if(btn){btn.classList.add("is-loading");btn.textContent=action==="book"?"Enviando…":"Cancelando…";}massagemFeedback(c,"");try{const r=await fetch("https://igsoruvlyvydocdfatde.supabase.co/functions/v1/massagem-api",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+currentToken},body:JSON.stringify({action,date:d.week.date,slot:massagemEscolha})});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||"Não foi possível concluir.");const slotBook=massagemEscolha;massagemEscolha=null;if(action==="book"){if(j.calendar==="created")massagemFeedback(c,"Agendamento confirmado e evento adicionado ao seu Outlook.","ok");else massagemOutlook(c,slotBook);}else massagemFeedback(c,{cancel:"Agendamento cancelado.",decline:"Resposta registrada."}[action]||"Pronto.","ok");}catch(e){massagemFeedback(c,e.message||"Não foi possível concluir.","err");}finally{massagemBusy=false;if(btn){btn.classList.remove("is-loading");btn.textContent=btnTxt;}await massagemCarregarStatus(c);}}
 function massagemFeedback(c,msg,tipo){const f=c.querySelector("#massagem-feedback");if(!f)return;f.className="well-feedback"+(msg?" "+(tipo||"ok"):"");f.textContent=msg||"";}
 function massagemOutlook(c,slot){
   const d=c._massagemStatus;slot=slot??d?.mine;if(!d?.week||slot==null)return;
@@ -1336,7 +1335,7 @@ function massagemOutlookIcs(c,slot){
 }
 function massagemHora(i){return String(9+Math.floor(i/4)).padStart(2,"0")+":"+String(i%4*15).padStart(2,"0");}
 function abrirMassagem() {
-  if (!massagemPreviewPermitida()) return;
+  if (!massagemDisponivel()) return;
   mostrarView("massagem", "Massagem e bem-estar", "");
   marcarAtivo("massagem");
   fecharMenuMobile();
@@ -1355,7 +1354,7 @@ function abrirMassagem() {
     c.querySelector("#massagem-cancelar").onclick=()=>massagemAcao(c,c._massagemStatus?.mine==null?"decline":"cancel");
   clearInterval(massagemTimer);
   massagemCarregarStatus(c);
-  massagemTimer=setInterval(()=>{if(!document.getElementById("view-massagem").classList.contains("on")||!massagemPreviewPermitida()){clearInterval(massagemTimer);return;}massagemCarregarStatus(c);},15000);
+  massagemTimer=setInterval(()=>{if(!document.getElementById("view-massagem").classList.contains("on")||!massagemDisponivel()){clearInterval(massagemTimer);return;}massagemCarregarStatus(c);},15000);
 }
 async function massagemCarregarStatus(c) {
   const status=c.querySelector("#massagem-status"),grid=c.querySelector("#massagem-grid"),renata=c.querySelector("#massagem-renata"),slots=c.querySelector("#massagem-slots");
@@ -1365,8 +1364,16 @@ async function massagemCarregarStatus(c) {
       method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+currentToken},body:JSON.stringify({action:"status"})
     });
     const d=await r.json();
+    if(r.status===403&&status.isConnected&&massagemDisponivel()){
+      c._massagemStatus=null;
+      grid.style.display="none";
+      renata.style.display="none";
+      slots.replaceChildren();
+      status.textContent="Para agendar, sua conta precisa estar vinculada a um cadastro ativo de colaborador no Odoo. Fale com o RH.";
+      return;
+    }
     if(!r.ok||!d.ok)throw new Error("Falha de consulta");
-    if(!status.isConnected||!massagemPreviewPermitida())return;
+    if(!status.isConnected||!massagemDisponivel())return;
     c._massagemStatus=d;
     const confirmBtn=c.querySelector("#massagem-confirmar"),cancelBtn=c.querySelector("#massagem-cancelar"),mine=c.querySelector("#massagem-minha");
     confirmBtn.disabled=cancelBtn.disabled=true;
