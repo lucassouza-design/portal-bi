@@ -1,0 +1,21 @@
+--- a/index.ts
++++ b/index.ts
+@@ -45,7 +45,17 @@
+ const add=(email:unknown,id:number)=>{const k=norm(email);if(!k||k==="rh@mcpack.com.br"||!active.has(id))return;const s=emailMap.get(k)??new Set();s.add(id);emailMap.set(k,s);};
+ emps.forEach((e:any)=>add(e.work_email,e.id));users.forEach((u:any)=>add(u.email,u.odoo_employee_id));
+ const ids=new Set<number>();let missing=0,unmatched=0,excluded=0;
+-for(const r of rows){const email=norm(r.emailAddress);if(email==="rh@mcpack.com.br"||norm(r.identity?.displayName).includes("read.ai")){excluded++;continue;}if(!email){missing++;continue;}const match=emailMap.get(email);if(match?.size===1)ids.add([...match][0]);else unmatched++;}
++const MIN_ATTENDANCE_SECONDS = 600;
++for (const r of rows) {
++  const email = norm(r.emailAddress);
++  if (email === "rh@mcpack.com.br" || norm(r.identity?.displayName).includes("read.ai")) { excluded++; continue; }
++  const seconds = r.totalAttendanceInSeconds;
++  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds < MIN_ATTENDANCE_SECONDS) continue;
++  if (!email) { missing++; continue; }
++  const match = emailMap.get(email);
++  if (match?.size === 1) ids.add([...match][0]);
++  else unmatched++;
++}
+ const stats={ok:true,dry_run:dry,date:day,records:rows.length,matched:ids.size,missing_email:missing,unmatched,excluded};
+ if(dry)return out(stats);
+ stage="save";
