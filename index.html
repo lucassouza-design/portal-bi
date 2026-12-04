@@ -706,6 +706,9 @@
   html:not([data-theme="dark"]) body.suave .g-kpi { border-left:5px solid var(--navy); }
   html:not([data-theme="dark"]) body.suave .g-kpi.bad { border-left-color:#d93025; } html:not([data-theme="dark"]) body.suave .g-kpi.warn { border-left-color:#e8b800; } html:not([data-theme="dark"]) body.suave .g-kpi.ok { border-left-color:#1a7f3c; }
   html:not([data-theme="dark"]) body.suave .hubwrap h1,html:not([data-theme="dark"]) body.suave .hubwrap p { color:var(--head); }
+  .mia-icon { border-radius:50%; object-fit:cover; flex:none; }
+  .hubic-mia { position:relative; overflow:hidden; }
+  .hubic-mia .mia-icon { position:absolute; inset:0; display:block; width:100%; height:100%; border-radius:0; }
 </style>
 <!-- Google Analytics -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-J61J4685WD"></script>
@@ -1147,7 +1150,7 @@ const ICONES = {
   cam: '<path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.5"/>'
 };
 function svgIcone(n) {
-  if (n === "mia") return '<img src="https://srv2004542.hstgr.cloud/mia-avatar.jpg?v=2" alt="" width="24" height="24" style="border-radius:50%;object-fit:cover;flex:none">';
+  if (n === "mia") return '<img src="https://srv2004542.hstgr.cloud/mia-avatar.jpg?v=2" alt="" width="24" height="24" class="mia-icon">';
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONES[n] || "") + '</svg>'; }
 function massagemDisponivel() { return !!currentToken; }
 function entradasDisponiveis() {
@@ -1308,7 +1311,7 @@ function mostrarHub() {
   };
   document.getElementById("hub-cards").innerHTML = entradasDisponiveis().sort((a,b) => defs[a].t.localeCompare(defs[b].t, "pt-BR", { sensitivity: "base", numeric: true })).map(k => {
     const d = defs[k];
-    return '<button class="hubcard" onclick="' + d.fn + '"><span class="hubic">' + svgIcone(d.i).replace("<svg ", '<svg width="30" height="30" ') + '</span><h3>' + d.t + '</h3><p>' + d.d + '</p><span class="hubgo">Abrir →</span></button>';
+    return '<button class="hubcard" onclick="' + d.fn + '"><span class="hubic' + (d.i === "mia" ? " hubic-mia" : "") + '">' + svgIcone(d.i).replace("<svg ", '<svg width="30" height="30" ') + '</span><h3>' + d.t + '</h3><p>' + d.d + '</p><span class="hubgo">Abrir →</span></button>';
   }).join("");
 }
 let massagemTimer=null, massagemEscolha=null, massagemBusy=false;
