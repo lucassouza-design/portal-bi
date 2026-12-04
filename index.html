@@ -801,6 +801,18 @@
     </div>
     <div id="sn-painel" role="region" aria-label="Central de avisos" hidden></div>
     <section class="view" id="view-home">
+      <aside id="mia-greeting" aria-label="Saudação da Mia" hidden style="position:fixed;z-index:12;right:clamp(12px,3vw,28px);bottom:24px;width:min(330px,calc(100vw - 24px));box-sizing:border-box;padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--white);color:var(--text);box-shadow:0 8px 24px #14438726">
+        <div style="display:flex;align-items:center;gap:8px">
+          <img src="https://srv2004542.hstgr.cloud/mia-avatar.jpg?v=2" alt="" width="30" height="30" style="border-radius:50%;object-fit:cover" loading="lazy">
+          <strong style="flex:1">Mia</strong>
+          <button class="btn-save" type="button" id="mia-minimize" aria-expanded="true" aria-controls="mia-greeting-body" aria-label="Minimizar saudação" onclick="alternarSaudacaoMia()">−</button>
+          <button class="btn-save" type="button" aria-label="Fechar saudação" onclick="document.getElementById('mia-greeting').hidden=true">×</button>
+        </div>
+        <div id="mia-greeting-body">
+          <p id="mia-greeting-text" style="margin:12px 0"></p>
+          <button class="btn-save" type="button" onclick="abrirMia()">Abrir a Mia</button>
+        </div>
+      </aside>
       <div class="hubwrap">
         <div style="text-align:center">
           <div class="login-greeting" id="hub-greeting"></div>
@@ -1043,6 +1055,7 @@ function abrirPagina(key) {
   };
 }
 function doLogout() {
+  document.getElementById("mia-greeting").hidden = true;
   localStorage.removeItem("mcpack_token");
   localStorage.removeItem("mcpack_page");
   currentToken = null; currentUser = null; currentPages = [];
@@ -1252,9 +1265,35 @@ function entrarDashboards() {
   const t = (dashboards.find(p => p.key === hubTarget) || dashboards[0])?.key;
   if (t) abrirPagina(t);
 }
+function alternarSaudacaoMia() {
+  const body = document.getElementById("mia-greeting-body");
+  const btn = document.getElementById("mia-minimize");
+  body.hidden = !body.hidden;
+  btn.textContent = body.hidden ? "+" : "−";
+  btn.setAttribute("aria-expanded", String(!body.hidden));
+  btn.setAttribute("aria-label", body.hidden ? "Expandir saudação" : "Minimizar saudação");
+}
+let ultimaSaudacaoMia = "";
+function mostrarSaudacaoMia() {
+  if (!currentUser || !temMia()) return;
+  const dia = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const key = "mcpack_mia_saudacao:" + currentUser;
+  const marca = key + ":" + dia;
+  if (ultimaSaudacaoMia === marca) return;
+  try {
+    if (localStorage.getItem(key) === dia) return;
+    localStorage.setItem(key, dia);
+  } catch {}
+  ultimaSaudacaoMia = marca;
+  const body = document.getElementById("mia-greeting-body");
+  if (body.hidden) alternarSaudacaoMia();
+  document.getElementById("mia-greeting-text").textContent = "Oi, " + nomeExibicao() + "! Quer criar uma arte, preparar um comunicado ou começar outra tarefa?";
+  document.getElementById("mia-greeting").hidden = false;
+}
 function mostrarHub() {
   mostrarView("home", "Início", "");
   marcarAtivo("home");
+  mostrarSaudacaoMia();
   const h = new Date().getHours();
   document.getElementById("hub-greeting").textContent = h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
   const nomeCurto = nomeExibicao();
@@ -2452,7 +2491,7 @@ window.addEventListener("message", (e) => {
   const iframe = document.getElementById("report-iframe");
   if (!iframe || e.source !== iframe.contentWindow) return;
   if (!e.data || e.data.type !== "agent-ready" || !AGENT_ORIGINS.includes(e.origin)) return;
-  if (currentToken) e.source.postMessage({ type: "mcpack-token", token: currentToken }, e.origin);
+  if (currentToken) e.source.postMessage({ type: "mcpack-token", token: currentToken, profilePhoto: rhFoto }, e.origin);
 });
 
 async function rhRenderArtes(c) {
