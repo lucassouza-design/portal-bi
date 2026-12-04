@@ -862,7 +862,7 @@
           </div>
           <div class="table-scroll">
             <table class="admin-table">
-              <thead><tr><th>Pessoa</th><th>Portal BI</th><th>Odoo</th><th>Páginas liberadas</th><th>Ações</th></tr></thead>
+              <thead><tr><th>Login</th><th>Nome</th><th>Portal BI</th><th>Odoo</th><th>Páginas liberadas</th><th>Ações</th></tr></thead>
               <tbody id="users-tbody"></tbody>
             </table>
           </div>
@@ -2229,7 +2229,7 @@ function admDesenhar() {
   });
   const cnt = document.getElementById("adm-count"); if (cnt) cnt.textContent = lista.length + " de " + admUsers.length + " usuários";
   tbody.innerHTML = "";
-  if (!lista.length) { tbody.innerHTML = "<tr><td colspan='5' style='text-align:center;color:var(--muted);padding:20px'>Nenhum usuário encontrado.</td></tr>"; return; }
+  if (!lista.length) { tbody.innerHTML = "<tr><td colspan='6' style='text-align:center;color:var(--muted);padding:20px'>Nenhum usuário encontrado.</td></tr>"; return; }
   lista.forEach(u => {
     const isSelf = u.username === currentUser;
     const l = odooLinhas[u.id] || {};
@@ -2238,14 +2238,18 @@ function admDesenhar() {
       + (pg.length > 3 ? `<span class="badge-mais" title="${esc(pg.slice(3).map(p => p.label).join(", "))}">+${pg.length - 3}</span>` : "")
       + (!pg.length ? '<span class="odoo-sub">Nenhuma</span>' : "");
     const disabledAttr = isSelf ? "disabled title='Não é possível alterar seu próprio status'" : "";
-    const nomeSub = [l.nome && rhNorm(l.nome) !== rhNorm(u.username) ? l.nome : "", (l.funcionario && l.funcionario.matricula) ? "Mat. " + l.funcionario.matricula : ""].filter(Boolean).join(" · ");
+    const nome = [l.nome, l.funcionario?.name]
+      .map(v => typeof v === "string" ? v.trim() : "")
+      .find(v => v && !v.includes("@") && rhNorm(v) !== rhNorm(u.username));
+    const matricula = l.funcionario?.matricula;
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>
         <strong>${esc(u.username)}</strong>
         ${u.is_admin ? '<span class="tag-admin">ADMIN</span>' : ''}
-        ${nomeSub ? '<div class="adm-nome">' + esc(nomeSub) + '</div>' : ''}
+        ${matricula ? '<div class="adm-nome">Mat. ' + esc(matricula) + '</div>' : ''}
       </td>
+      <td>${nome ? esc(nome) : '<span class="odoo-sub">—</span>'}</td>
       <td>
         <div class="toggle-wrap">
           <label class="toggle">
