@@ -611,6 +611,97 @@ Deno.serve(async (req) => {
         return ok({}, H);
       }
 
+      // ── água: reservatórios, leituras e pastilhas de cloro ──
+      case "agua_listar": {
+        area("gestao_consumo");
+        const de = new Date(Date.now() - 8 * 86400_000).toISOString();
+        const [{ data: rv }, { data: cf }, { data: ls }, { data: pa }, { data: av }] = await Promise.all([
+          supabase.from("gestao_agua_reservatorios").select("*").eq("ativo", true).order("ordem"),
+          supabase.from("gestao_agua_config").select("*").eq("id", 1).maybeSingle(),
+          supabase.from("gestao_agua_leituras").select("id, reservatorio_id, nivel_pct, origem, pessoa_id, obs, lido_em, foto_path").eq("cancelada", false).gte("lido_em", de).order("lido_em", { ascending: false }).limit(500),
+          supabase.from("gestao_agua_pastilhas").select("*").eq("cancelado", false).order("data", { ascending: false }).order("criado_em", { ascending: false }).limit(60),
+          supabase.from("gestao_agua_avisos").select("data_troca, dias_antes, enviado_em, entregues").order("enviado_em", { ascending: false }).limit(30),
+        ]);
+        // última leitura de cada reservatório, mesmo fora dos 8 dias
+        const ultimas: Record<string, any> = {};
+        for (const r of rv ?? []) {
+          const { data: u } = await supabase.from("gestao_agua_leituras").select("id, reservatorio_id, nivel_pct, origem, pessoa_id, obs, lido_em, foto_path").eq("reservatorio_id", r.id).eq("cancelada", false).order("lido_em", { ascending: false }).limit(1);
+          if (u && u[0]) ultimas[r.id] = u[0];
+        }
+        const nm = await nomes([...(ls ?? []).map((x: any) => x.pessoa_id), ...(pa ?? []).map((x: any) => x.pessoa_id), ...Object.values(ultimas).map((x: any) => x.pessoa_id)]);
+        const mk = (x: any) => ({ ...x, nome: x.pessoa_id ? nm.get(x.pessoa_id) ?? "—" : (x.origem === "sensor" ? "Sensor" : "—"), tem_foto: !!x.foto_path, foto_path: undefined });
+        return ok({
+          agora: new Date().toISOString(), hoje: hojeBR(), gestor, employeeId: c.employeeId,
+          reservatorios: rv ?? [], config: cf, ultimas: Object.fromEntries(Object.entries(ultimas).map(([k, v]) => [k, mk(v)])),
+          leituras: (ls ?? []).map(mk), pastilhas: (pa ?? []).map((x: any) => ({ ...x, nome: nm.get(x.pessoa_id) ?? "—" })), avisos: av ?? [],
+        }, H);
+      }
+      case "agua_leitura_registrar": {
+        area("gestao_consumo");
+        const { data: r } = await supabase.from("gestao_agua_reservatorios").select("id, capacidade_l").eq("id", String(b.reservatorio_id)).eq("ativo", true).maybeSingle();
+        if (!r) throw new Erro("Reservatório não encontrado.", 404);
+        let nivel = valor(b.nivel_pct);
+        if (nivel === null && b.litros !== "" && b.litros != null) {
+          const l = valor(b.litros);
+          if (l === null || !r.capacidade_l) throw new Erro("Sem capacidade cadastrada; informe o nível em %.");
+          nivel = Math.round((l / r.capacidade_l) * 1000) / 10;
+        }
+        if (nivel === null || nivel < 0 || nivel > 100) throw new Erro("Informe o nível entre 0 e 100%.");
+        const pessoa = gestor && b.pessoa_id ? inteiro(b.pessoa_id, "Pessoa") : c.employeeId;
+        const foto: string | null = b.foto_b64 ? await guardarArquivo(`agua/${r.id}`, b.foto_b64, false, 900_000) : null;
+        const { data: n, error } = await supabase.from("gestao_agua_leituras").insert({ reservatorio_id: r.id, nivel_pct: nivel, origem: "manual", pessoa_id: pessoa, foto_path: foto, obs: orNull(b.obs, 300), criado_por: c.username }).select("id").single();
+        if (error) { if (foto) await supabase.storage.from(BUCKET).remove([foto]); throw new Erro(error.message, 500); }
+        await audit("lancar_leitura_agua", "agua", n.id, { nivel });
+        return ok({}, H);
+      }
+      case "agua_leitura_cancelar": {
+        area("gestao_consumo");
+        let q = supabase.from("gestao_agua_leituras").update({ cancelada: true }).eq("id", String(b.id));
+        if (!gestor) q = q.eq("pessoa_id", c.employeeId ?? -1);
+        await q;
+        await audit("cancelar_leitura_agua", "agua", String(b.id));
+        return ok({}, H);
+      }
+      case "agua_foto_url": {
+        area("gestao_consumo");
+        const { data: r } = await supabase.from("gestao_agua_leituras").select("foto_path").eq("id", String(b.id)).maybeSingle();
+        if (!r?.foto_path) throw new Erro("Sem foto.", 404);
+        return ok({ url: await urlAssinada(r.foto_path) }, H);
+      }
+      case "agua_pastilha_registrar": {
+        area("gestao_consumo");
+        const tipo = String(b.tipo);
+        if (!["compra", "troca"].includes(tipo)) throw new Erro("Tipo inválido.");
+        const pessoa = gestor && b.pessoa_id ? inteiro(b.pessoa_id, "Pessoa") : c.employeeId;
+        const { data: n, error } = await supabase.from("gestao_agua_pastilhas").insert({ tipo, data: data(b.data, true), quantidade: orNull(b.quantidade, 60), lote: orNull(b.lote, 60), pessoa_id: pessoa, obs: orNull(b.obs, 300), criado_por: c.username }).select("id").single();
+        if (error) throw new Erro(error.message, 500);
+        await audit("pastilha_agua_" + tipo, "agua", n.id);
+        return ok({}, H);
+      }
+      case "agua_pastilha_cancelar": {
+        area("gestao_consumo");
+        let q = supabase.from("gestao_agua_pastilhas").update({ cancelado: true }).eq("id", String(b.id));
+        if (!gestor) q = q.eq("pessoa_id", c.employeeId ?? -1);
+        await q;
+        await audit("cancelar_pastilha_agua", "agua", String(b.id));
+        return ok({}, H);
+      }
+      case "agua_config_salvar": {
+        area("gestao_consumo"); soGestor();
+        const ciclo = inteiro(b.ciclo_dias, "Ciclo"), am = inteiro(b.limite_amarelo, "Limite amarelo"), vm = inteiro(b.limite_vermelho, "Limite vermelho");
+        if (ciclo < 1 || ciclo > 365) throw new Erro("Ciclo entre 1 e 365 dias.");
+        if (vm < 1 || am > 99 || vm >= am) throw new Erro("O vermelho precisa ser menor que o amarelo.");
+        const { error: e1 } = await supabase.from("gestao_agua_config").update({ ciclo_dias: ciclo, limite_amarelo: am, limite_vermelho: vm }).eq("id", 1);
+        if (e1) throw new Erro(e1.message, 500);
+        for (const r of Array.isArray(b.reservatorios) ? b.reservatorios : []) {
+          const cap = r.capacidade_l === "" || r.capacidade_l == null ? null : inteiro(r.capacidade_l, "Capacidade");
+          if (cap !== null && (cap < 1 || cap > 10_000_000)) throw new Erro("Capacidade inválida.");
+          await supabase.from("gestao_agua_reservatorios").update({ capacidade_l: cap }).eq("id", String(r.id));
+        }
+        await audit("config_agua", "agua", "1");
+        return ok({}, H);
+      }
+
       // ── ponto (somente leitura; virá do sistema de ponto eletrônico) ──
       case "ponto_resumo": {
         area("gestao_ponto");

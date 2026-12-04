@@ -1,7 +1,7 @@
 // Edge Function: push-api (avisos push do app do colaborador /app)
 // Autenticação: JWT da portal-auth (usuário) ou service_role (cron, ação "disparar").
 // Ações do usuário: chave (chave pública VAPID), inscrever, cancelar, status, teste (só admin, envia para os próprios aparelhos).
-// Ação do cron: disparar (regra da agenda de massagem; ver docs/app-colaborador.md).
+// Ações do cron: disparar (regra da agenda de massagem; ver docs/app-colaborador.md) e agua_pastilhas (aviso diário da troca de pastilhas de cloro).
 // Secrets: SERVICE_ROLE, JWT_SECRET (já usados pela avisos-api), VAPID_PUBLIC, VAPID_PRIVATE, VAPID_SUBJECT (mailto:...).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -113,6 +113,28 @@ async function disparar() {
   return out;
 }
 
+
+// Aviso das pastilhas de cloro: próxima troca = última troca + ciclo; avisa nos dias de antecedência configurados (padrão 3, 2 e 1),
+// uma vez por data de troca e antecedência, para os usuários da tabela gestao_agua_destinatarios (independe de terem a aba Água).
+async function aguaPastilhas() {
+  const hoje = hojeSP();
+  const { data: cf } = await supabase.from("gestao_agua_config").select("ciclo_dias, avisos_dias").eq("id", 1).maybeSingle();
+  const { data: tr } = await supabase.from("gestao_agua_pastilhas").select("data").eq("tipo", "troca").eq("cancelado", false).order("data", { ascending: false }).limit(1);
+  if (!cf || !tr || !tr[0]) return { acao: "sem troca registrada" };
+  const prox = new Date(Date.parse((tr[0].data as string) + "T12:00:00Z") + (cf.ciclo_dias as number) * 86400000).toISOString().slice(0, 10);
+  const dias = Math.round((Date.parse(prox + "T12:00:00Z") - Date.parse(hoje + "T12:00:00Z")) / 86400000);
+  if (!(cf.avisos_dias as number[]).includes(dias)) return { acao: "nenhum aviso hoje", proxima_troca: prox, dias };
+  const { data: r } = await supabase.from("gestao_agua_avisos").upsert({ data_troca: prox, dias_antes: dias }, { onConflict: "data_troca,dias_antes", ignoreDuplicates: true }).select();
+  if (!(r ?? []).length) return { acao: "aviso já enviado", proxima_troca: prox, dias };
+  const { data: ar } = await supabase.from("gestao_agua_destinatarios").select("usuario_id");
+  const { data: us } = await supabase.from("usuarios_portal").select("id").eq("ativo", true).in("id", (ar ?? []).map((x: any) => x.usuario_id).concat([-1]));
+  const subs = await inscricoesDe((us ?? []).map((u: any) => u.id));
+  const quando = dias === 1 ? "amanhã" : "em " + dias + " dias";
+  const out = await enviar(subs, { tipo: "agua", title: "Trocar a pastilha de cloro", body: "Trocar a pastilha da caixa de reuso " + quando + " (" + prox.split("-").reverse().join("/") + ").", url: "./#agua", tag: "agua-pastilha-" + prox + "-" + dias });
+  await supabase.from("gestao_agua_avisos").update({ destinatarios: subs.length, entregues: out.entregues }).eq("data_troca", prox).eq("dias_antes", dias);
+  return { acao: "aviso enviado", proxima_troca: prox, dias, destinatarios: subs.length, ...out };
+}
+
 Deno.serve(async (req) => {
   const H = cors(req);
   if (req.method === "OPTIONS") return new Response(null, { headers: H });
@@ -125,6 +147,11 @@ Deno.serve(async (req) => {
       if (token !== SERVICE) return err("Não autorizado", H, 401);
       if (!VAPID_PUBLIC || !VAPID_PRIVATE) return err("VAPID não configurado", H, 500);
       return ok(await disparar(), H);
+    }
+    if (b.action === "agua_pastilhas") {
+      if (token !== SERVICE) return err("Não autorizado", H, 401);
+      if (!VAPID_PUBLIC || !VAPID_PRIVATE) return err("VAPID não configurado", H, 500);
+      return ok(await aguaPastilhas(), H);
     }
     const pl = token ? await verifyJWT(token) : null;
     if (!pl) return err("Não autenticado", H, 401);
