@@ -1,0 +1,32 @@
+--- a/index.ts
++++ b/index.ts
+@@ -359,6 +359,29 @@
+       return ok({ success: true }, corsHeaders);
+     }
+ 
++    if (action === "admin_set_name") {
++      const admin = await requireAdmin(rawToken);
++      if (!admin) return err("Sem permissão", corsHeaders, 403);
++
++      const targetId = body.targetId;
++      if (!Number.isSafeInteger(targetId) || targetId <= 0 || typeof body.nome !== "string") {
++        return err("Dados do usuário inválidos", corsHeaders, 400);
++      }
++      const nome = body.nome.trim();
++      if (nome.length > 120 || nome.includes("@") || /[\x00-\x1f\x7f]/.test(nome)) {
++        return err("Digite um nome de até 120 caracteres, sem e-mail.", corsHeaders, 400);
++      }
++
++      const { data: updated, error } = await supabase.from("usuarios_portal")
++        .update({ nome: nome || null })
++        .eq("id", targetId)
++        .select("id")
++        .maybeSingle();
++      if (error) return err("Não foi possível salvar o nome.", corsHeaders, 500);
++      if (!updated) return err("Usuário não encontrado.", corsHeaders, 404);
++      return ok({ success: true, nome: nome || null }, corsHeaders);
++    }
++
+     if (action === "admin_save") {
+       const admin = await requireAdmin(rawToken);
+       if (!admin) return err("Sem permissão", corsHeaders, 403);
