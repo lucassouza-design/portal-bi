@@ -893,6 +893,7 @@
     </div>
   </form>
 </dialog>
+<script src="massagem-avisos.js"></script>
 <script>
 // ── Estado global ──
 let currentUser = null;
@@ -1083,7 +1084,7 @@ function doLogout() {
   document.getElementById("report-iframe").src = "";
   document.getElementById("app-screen").style.display = "none";
   document.getElementById("app-screen").classList.remove("open");
-  rhAreas = []; rhNome = null; hubTarget = null; snDados = null; perfilApelido = null; snFechar(); document.getElementById('sn-btn').hidden = true;
+  rhAreas = []; rhNome = null; hubTarget = null; snDados = null; snMassagem = null; perfilApelido = null; snFechar(); document.getElementById('sn-btn').hidden = true;
   document.getElementById("login-screen").style.display = "flex";
   const savedUser = localStorage.getItem("mcpack_remember_user");
   document.getElementById("input-user").value = savedUser || "";
@@ -1395,13 +1396,15 @@ async function massagemCarregarStatus(c) {
     if(!r.ok||!d.ok)throw new Error("Falha de consulta");
     if(!status.isConnected||!massagemDisponivel())return;
     c._massagemStatus=d;
+    snReceberMassagem(d);
     const confirmBtn=c.querySelector("#massagem-confirmar"),cancelBtn=c.querySelector("#massagem-cancelar"),mine=c.querySelector("#massagem-minha");
     confirmBtn.disabled=cancelBtn.disabled=true;
     const title=document.createElement("strong"),p=document.createElement("p");
     if(!d.week){
       grid.style.display="none";renata.style.display="none";slots.replaceChildren();
-      title.textContent=d.phase==="waiting"?"Aguardando a reunião de autocuidado":"Horários de massagem encerrados";
-      p.textContent="Novos horários serão disponibilizados somente após a reunião de autocuidado prevista para "+rhFmtData(d.next_meeting)+", às 09h10.";
+      const esperandoRelatorio = MassagemAvisos.waiting(d);
+      title.textContent=esperandoRelatorio?"Aguardando o relatório do Teams":d.phase==="waiting"?"Aguardando a reunião de autocuidado":"Horários de massagem encerrados";
+      p.textContent=esperandoRelatorio?"O relatório de presença do Teams ainda não chegou ao Portal. Se você tiver prioridade, receberá uma notificação no celular se os avisos estiverem ativados. Acompanhe também o sininho ou atualize esta tela.":"A consulta de presença começa às 09h10 na data do Autocuidado ("+rhFmtData(d.next_meeting)+").";
     }else{
       grid.style.display="";renata.style.display="none";
       const livres=Array.isArray(d.available_slots)?d.available_slots.filter(i=>Number.isInteger(i)&&i>=0&&i<16):[];
@@ -3012,11 +3015,32 @@ function perfilPerguntar(primeira) {
 
 // ── Central de avisos (sino) ──
 // Colaborador: o que é dele (parabéns de hoje, documentos novos). RH: aniversários e tempo de empresa dos próximos 2 dias. Dados: avisos-api (action central).
-let snDados = null;
-function snDispensados() { try { return JSON.parse(localStorage.getItem("mcpack_sn_lidos_" + (snDados?.hoje || "")) || "[]"); } catch (e) { return []; } }
+let snDados = null, snMassagem = null, snMassConsulta = false;
+function snHoje() { return snDados?.hoje || new Intl.DateTimeFormat("en-CA", {timeZone:"America/Sao_Paulo"}).format(new Date()); }
+function snReceberMassagem(d) {
+  const aviso = MassagemAvisos.notice(d);
+  if (aviso?.id === snMassagem?.id) return;
+  snMassagem = aviso;
+  snAtualizar();
+}
+async function snChecarMassagem() {
+  const token = currentToken;
+  if (!token || document.hidden || snMassConsulta || !MassagemAvisos.monitoring()) return;
+  if (document.getElementById("view-massagem").classList.contains("on")) return;
+  snMassConsulta = true;
+  try {
+    const r = await fetch("https://igsoruvlyvydocdfatde.supabase.co/functions/v1/massagem-api", { method:"POST", headers:{"Content-Type":"application/json", "Authorization":"Bearer "+token}, body:JSON.stringify({action:"status"}) });
+    const d = await r.json();
+    if (token === currentToken && r.ok && d.ok) snReceberMassagem(d);
+  } catch (e) {} finally { snMassConsulta = false; }
+}
+setInterval(snChecarMassagem, 60000);
+document.addEventListener("visibilitychange", snChecarMassagem);
+function snDispensados() { try { return JSON.parse(localStorage.getItem("mcpack_sn_lidos_" + snHoje()) || "[]"); } catch (e) { return []; } }
 function snChave(x) { return [x.tipo, x.emp_id || "", x.quando, x.id || ""].join(":"); }
 async function snCarregar() {
   if (!currentToken) return;
+  snChecarMassagem();
   try {
     const r = await fetch(AVISOS_URL, { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + currentToken }, body: JSON.stringify({ action: "central" }) });
     const j = await r.json();
@@ -3024,9 +3048,9 @@ async function snCarregar() {
   } catch (e) {}
 }
 function snItens() {
-  if (!snDados) return { colab: [], rh: [] };
   const dis = new Set(snDispensados());
-  return { colab: (snDados.colab || []).map(x => ({ ...x, _novo: x.novo && !dis.has(snChave(x)) })), rh: (snDados.rh || []).map(x => ({ ...x, _novo: !dis.has(snChave(x)) })) };
+  const colab = [...(snMassagem ? [snMassagem] : []), ...(snDados?.colab || [])];
+  return { colab: colab.map(x => ({ ...x, _novo: x.novo && !dis.has(snChave(x)) })), rh: (snDados?.rh || []).map(x => ({ ...x, _novo: !dis.has(snChave(x)) })) };
 }
 function snAtualizar() {
   const { colab, rh } = snItens();
@@ -3052,7 +3076,8 @@ function snDesenhar() {
     } else if (rhv) {
       t = x.tipo === "aniversario" ? "Aniversário de " + x.nome : x.nome + " faz " + x.anos + (x.anos === 1 ? " ano" : " anos") + " de empresa";
       s = (x.setor ? x.setor + " · " : "") + "publicar a arte"; bt = "Gerar arte";
-    } else if (x.tipo === "aniversario") { t = "Feliz aniversário, " + (snDados.nome || "") + "!"; s = "Hoje · a equipe MCPack comemora com você"; bt = "Rever"; }
+    } else if (x.tipo === "massagem") { t = x.fase === "prioridade" ? "Sua prioridade na massagem começou" : "Agenda de massagem aberta para todos"; s = "Confira os horários disponíveis."; bt = "Ver agenda"; }
+    else if (x.tipo === "aniversario") { t = "Feliz aniversário, " + (snDados.nome || "") + "!"; s = "Hoje · a equipe MCPack comemora com você"; bt = "Rever"; }
     else if (x.tipo === "tempo_empresa") { t = "Você completa " + x.anos + (x.anos === 1 ? " ano" : " anos") + " de MCPack!"; s = "Hoje · obrigado por fazer parte da equipe"; bt = "Rever"; }
     else { t = x.titulo + (x.competencia ? " · " + x.competencia : ""); s = "Novo documento disponível"; bt = "Abrir"; }
     const tag = rhv ? '<span class="sn-tag sn-t' + x.quando + '">' + SN_TAG[x.quando] + '</span>' : "";
@@ -3076,7 +3101,7 @@ function snAlternar() {
 function snFechar() { const p = document.getElementById("sn-painel"); if (!p) return; p.hidden = true; document.getElementById("sn-btn").setAttribute("aria-expanded", "false"); }
 function snMarcar(chaves) {
   const dis = new Set(snDispensados()); chaves.forEach(k => dis.add(k));
-  try { localStorage.setItem("mcpack_sn_lidos_" + snDados.hoje, JSON.stringify([...dis])); } catch (e) {}
+  try { localStorage.setItem("mcpack_sn_lidos_" + snHoje(), JSON.stringify([...dis])); } catch (e) {}
   snAtualizar();
 }
 function snLerTudo() { const { colab, rh } = snItens(); snMarcar([...colab, ...rh].map(snChave)); }
@@ -3086,6 +3111,7 @@ function snAbrir(chave, rhv) {
   if (!x) return;
   snMarcar([chave]); snFechar();
   if (rhv) return rhAbrirAba(x.tipo === "folga" || x.tipo === "ferias" ? "ausencias" : "artes");
+  if (x.tipo === "massagem") return abrirMassagem();
   if (x.tipo === "documento") return rhAbrirAba("meus");
   avFila = [x.tipo === "aniversario" ? { tipo: "aniversario", nome: snDados.nome, _preview: true } : { tipo: "tempo_empresa", nome: snDados.nome, anos: x.anos, _preview: true }];
   avProximo();
