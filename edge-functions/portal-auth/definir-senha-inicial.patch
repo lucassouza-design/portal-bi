@@ -1,0 +1,37 @@
+--- a/index.ts
++++ b/index.ts
+@@ -331,6 +331,34 @@
+       return ok({ users: result }, corsHeaders);
+     }
+ 
++    // Define somente a senha inicial de uma conta ativa de colaborador.
++    if (action === "admin_set_initial_password") {
++      const admin = await requireAdmin(rawToken);
++      if (!admin) return err("Sem permissão", corsHeaders, 403);
++
++      const targetId = Number(body.targetId);
++      if (!Number.isSafeInteger(targetId) || targetId <= 0 || targetId === admin.id) {
++        return err("Conta de colaborador inválida", corsHeaders, 400);
++      }
++      const password = body.newPassword;
++      if (typeof password !== "string" || password.length < 8 || password.length > 128 ||
++          password.trim() !== password || /^\d+$/.test(password)) {
++        return err("Use de 8 a 128 caracteres e não use apenas números.", corsHeaders, 400);
++      }
++
++      const hash = await hashSenha(password);
++      const { data: updated, error } = await supabase.from("usuarios_portal")
++        .update({ senha_hash: hash })
++        .eq("id", targetId)
++        .eq("ativo", true)
++        .eq("is_admin", false)
++        .select("id")
++        .maybeSingle();
++      if (error) return err("Não foi possível gravar a senha.", corsHeaders, 500);
++      if (!updated) return err("Conta ativa de colaborador não encontrada.", corsHeaders, 404);
++      return ok({ success: true }, corsHeaders);
++    }
++
+     if (action === "admin_save") {
+       const admin = await requireAdmin(rawToken);
+       if (!admin) return err("Sem permissão", corsHeaders, 403);

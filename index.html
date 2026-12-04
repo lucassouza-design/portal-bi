@@ -264,6 +264,9 @@
   .admin-card { background:var(--white); border:1px solid var(--border); border-top:4px solid var(--navy); border-radius:18px; padding:22px; box-shadow:var(--card-shadow); }
   .admin-card-h { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; font-size:16px; font-weight:700; color:var(--head); padding-bottom:12px; margin-bottom:12px; border-bottom:2px solid var(--border); }
   .table-scroll { overflow-x:auto; }
+  #senha-inicial-dialog { color:var(--text); }
+  #senha-inicial-dialog::backdrop { background:rgba(10,20,34,.64); }
+  #senha-inicial-erro { color:var(--danger); }
   .admin-table { width:100%; border-collapse:collapse; font-size:13px; }
   .admin-table th { text-align:left; padding:10px 12px; font-size:11px; font-weight:700; color:var(--head); background:var(--bg2); text-transform:uppercase; letter-spacing:.06em; white-space:nowrap; }
   .admin-table td { padding:12px; border-bottom:1px solid var(--border); color:var(--text); vertical-align:middle; }
@@ -876,6 +879,20 @@
     </div>
   </div>
 </div>
+<dialog class="modal" id="senha-inicial-dialog" aria-labelledby="senha-inicial-title">
+  <form id="senha-inicial-form">
+    <h3 id="senha-inicial-title">Definir senha inicial</h3>
+    <p>Conta: <strong id="senha-inicial-usuario"></strong></p>
+    <p>A nova senha substitui a atual. Os acessos aos Dashboards não mudam.</p>
+    <div class="field"><label for="senha-inicial-valor">Nova senha (mínimo 8 caracteres)</label><input id="senha-inicial-valor" type="password" autocomplete="new-password" minlength="8" maxlength="128" required /></div>
+    <div class="field"><label for="senha-inicial-conf">Confirmar nova senha</label><input id="senha-inicial-conf" type="password" autocomplete="new-password" minlength="8" maxlength="128" required /></div>
+    <p id="senha-inicial-erro" role="alert" hidden></p>
+    <div class="modal-footer">
+      <button type="button" class="btn-cancel" id="senha-inicial-cancelar">Cancelar</button>
+      <button type="submit" class="btn-save" id="senha-inicial-salvar">Definir senha</button>
+    </div>
+  </form>
+</dialog>
 <script>
 // ── Estado global ──
 let currentUser = null;
@@ -2230,16 +2247,74 @@ function admDesenhar() {
       <td><div class="badge-pages">${pagesHtml}</div></td>
       <td>
         <button class="btn-edit">Editar</button>
+        ${isAdmin() && u.ativo && !u.is_admin ? '<button type="button" class="btn-edit btn-senha-inicial">Definir senha inicial</button>' : ''}
         ${!u.is_admin ? `<button class="btn-delete">Remover</button>` : ''}
       </td>`;
     tr.querySelector("input[type=checkbox]").addEventListener("change", ev => toggleAtivo(u.username, ev.target));
     const ob = tr.querySelector(".odoo-link"); if (ob) ob.addEventListener("click", () => odooAbrir(u.id, u.username));
     tr.querySelector(".btn-edit").addEventListener("click", () => abrirModalEdit(u.id, u.username));
+    tr.querySelector(".btn-senha-inicial")?.addEventListener("click", () => abrirSenhaInicial(u));
     const del = tr.querySelector(".btn-delete");
     if (del) del.addEventListener("click", () => deletarUsuario(u.id, u.username));
     tbody.appendChild(tr);
   });
 }
+let senhaInicialAlvo = null;
+function abrirSenhaInicial(u) {
+  if (!isAdmin() || !u.ativo || u.is_admin) return;
+  senhaInicialAlvo = { id: u.id };
+  document.getElementById("senha-inicial-form").reset();
+  document.getElementById("senha-inicial-usuario").textContent = u.username;
+  document.getElementById("senha-inicial-erro").hidden = true;
+  document.getElementById("senha-inicial-dialog").showModal();
+}
+const senhaInicialDialog = document.getElementById("senha-inicial-dialog");
+const senhaInicialForm = document.getElementById("senha-inicial-form");
+const senhaInicialSalvar = document.getElementById("senha-inicial-salvar");
+const senhaInicialCancelar = document.getElementById("senha-inicial-cancelar");
+senhaInicialCancelar.addEventListener("click", () => senhaInicialDialog.close());
+senhaInicialDialog.addEventListener("cancel", ev => {
+  if (senhaInicialSalvar.disabled) ev.preventDefault();
+});
+senhaInicialDialog.addEventListener("close", () => {
+  senhaInicialAlvo = null;
+  senhaInicialForm.reset();
+});
+senhaInicialForm.addEventListener("submit", async ev => {
+  ev.preventDefault();
+  if (!isAdmin() || !senhaInicialAlvo || senhaInicialSalvar.disabled) return;
+  const senha = document.getElementById("senha-inicial-valor").value;
+  const conf = document.getElementById("senha-inicial-conf").value;
+  const erro = document.getElementById("senha-inicial-erro");
+  const falha = mensagem => { erro.textContent = mensagem; erro.hidden = false; };
+  erro.hidden = true;
+  if (senha !== conf) return falha("As senhas não conferem.");
+  if (senha.length < 8 || senha.length > 128 || senha.trim() !== senha || /^\d+$/.test(senha)) {
+    return falha("Use de 8 a 128 caracteres e não use apenas números.");
+  }
+  senhaInicialSalvar.disabled = true;
+  senhaInicialCancelar.disabled = true;
+  try {
+    const resp = await fetch(EDGE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + currentToken },
+      body: JSON.stringify({ action: "admin_set_initial_password", targetId: senhaInicialAlvo.id, newPassword: senha })
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.success) {
+      return falha(resp.status === 403 ? "Sua sessão não tem permissão para definir senhas." :
+        "Não foi possível definir a senha. Confira se a conta está ativa.");
+    }
+    senhaInicialDialog.close();
+    alert("Senha inicial definida. As permissões não foram alteradas.");
+  } catch {
+    falha("Sem conexão. Confira o acesso antes de tentar novamente.");
+  } finally {
+    senhaInicialSalvar.disabled = false;
+    senhaInicialCancelar.disabled = false;
+  }
+});
+
 // ── Acesso Odoo (vínculo usuário do portal <-> funcionário/usuário do Odoo) ──
 const ODOO_VINC_URL = "https://igsoruvlyvydocdfatde.supabase.co/functions/v1/odoo-vinculo-api";
 let odooLinhas = {}, odooErroLista = "";
