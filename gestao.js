@@ -831,53 +831,140 @@ function gDocCancelar(id) { gAcao("docs_cert", () => gCall("docs_cancelar", { id
 
 
 
-// ───────────── Água e energia (MOCKUP: dados de exemplo, ainda sem leitura real) ─────────────
+// ───────────── Água: reservatórios (cilindros), pastilhas de cloro e leituras ─────────────
+let gAg = null;
+const G_AG_COR = { ok: "#2f7fe8", amarelo: "#e8b800", vermelho: "#d93025" };
+const G_AG_SERIE = { sabesp: "#2f7fe8", reuso: "#1a7f3c", cisterna: "#8a5cf5" };
+const gAgNum = v => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+const gAguaDia = iso => new Date(iso).toLocaleDateString("sv-SE", { timeZone: G_TZ });
+function gAgEstado(pct, cf) { return pct == null ? "sem" : pct <= cf.limite_vermelho ? "vermelho" : pct <= cf.limite_amarelo ? "amarelo" : "ok"; }
+const gAgLitros = (pct, cap) => pct != null && cap ? Math.round(pct * cap / 100) : null;
+function gAgCilindro(rv, u, cf, tam) {
+  const pct = u ? Number(u.nivel_pct) : null, est = gAgEstado(pct, cf), cor = est === "sem" ? "#c5cedc" : est === "ok" ? G_AG_COR.ok : G_AG_COR[est];
+  const topo = 24, base = 204, alt = base - topo, ry = 11, x0 = 44, x1 = 124, id = "agc" + rv.chave;
+  const y = p => base - alt * p / 100, nivel = pct == null ? base : y(pct);
+  const ticks = [0, 25, 50, 75, 100].map(v => '<line x1="' + (x0 - 6) + '" x2="' + x0 + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#8a97ab"/><text x="' + (x0 - 10) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="11" fill="#5b6b82">' + v + '</text>').join("");
+  const lim = (v, c) => '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="' + c + '" stroke-width="1.5" stroke-dasharray="4 3"/>';
+  return '<svg viewBox="0 0 150 232" width="' + (tam || 150) + '" role="img" aria-label="' + esc(rv.nome) + ': ' + (pct == null ? "sem leitura" : gAgNum(pct) + "%") + '">'
+    + '<defs><clipPath id="' + id + '"><path d="M' + x0 + ',' + topo + ' v' + alt + ' a' + (x1 - x0) / 2 + ',' + ry + ' 0 0 0 ' + (x1 - x0) + ',0 v-' + alt + ' z"/></clipPath></defs>'
+    + '<path d="M' + x0 + ',' + topo + ' v' + alt + ' a' + (x1 - x0) / 2 + ',' + ry + ' 0 0 0 ' + (x1 - x0) + ',0 v-' + alt + ' z" fill="#eef3fb" stroke="#8a97ab" stroke-width="1.5"/>'
+    + (pct == null ? "" : '<g clip-path="url(#' + id + ')"><rect x="' + x0 + '" y="' + nivel + '" width="' + (x1 - x0) + '" height="' + (base + ry - nivel) + '" fill="' + cor + '" opacity=".88"/><ellipse cx="' + (x0 + x1) / 2 + '" cy="' + nivel + '" rx="' + (x1 - x0) / 2 + '" ry="' + ry + '" fill="' + cor + '"/></g>')
+    + lim(cf.limite_amarelo, "#e8b800") + lim(cf.limite_vermelho, "#d93025")
+    + '<ellipse cx="' + (x0 + x1) / 2 + '" cy="' + topo + '" rx="' + (x1 - x0) / 2 + '" ry="' + ry + '" fill="none" stroke="#8a97ab" stroke-width="1.5"/>'
+    + ticks + '<text x="' + (x0 + x1) / 2 + '" y="' + (Math.min(Math.max(nivel + 34, topo + 38), base - 8)) + '" text-anchor="middle" font-size="22" font-weight="800" fill="' + (pct != null && pct > 20 ? "#fff" : "#144387") + '">' + (pct == null ? "—" : gAgNum(pct) + "%") + '</text></svg>';
+}
+function gAgProxima(r) {
+  const cf = r.config, ts = r.pastilhas.filter(p => p.tipo === "troca"), ult = ts.length ? ts[0].data : null;
+  const compra = r.pastilhas.find(p => p.tipo === "compra");
+  if (!ult) return { ult: null, prox: null, dias: null, compra };
+  const prox = gSomaDias(ult, cf.ciclo_dias);
+  return { ult, prox, dias: gDiasEntre(r.hoje, prox), compra };
+}
+const gAgQuando = iso => { const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000); return m < 1 ? "agora" : m < 60 ? "há " + m + " min" : m < 1440 ? "há " + Math.round(m / 60) + " h" : "há " + Math.round(m / 1440) + " d"; };
+function gAgSerie(r) {
+  const dias = []; for (let i = 6; i >= 0; i--) dias.push(gSomaDias(r.hoje, -i));
+  const s = {};
+  for (const rv of r.reservatorios) {
+    s[rv.chave] = dias.map(d => { const l = r.leituras.find(x => x.reservatorio_id === rv.id && gAguaDia(x.lido_em) === d); return l ? Number(l.nivel_pct) : null; });
+  }
+  return { dias, s };
+}
+function gAgGrafico(r) {
+  const { dias, s } = gAgSerie(r), W = 640, H = 230, L = 36, R = 14, T = 12, B = 34, px = i => L + (W - L - R) * i / 6, py = v => T + (H - T - B) * (1 - v / 100);
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block" role="img" aria-label="Nível dos reservatórios nos últimos 7 dias">';
+  for (const v of [0, 25, 50, 75, 100]) svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + py(v) + '" y2="' + py(v) + '" stroke="#e3e9f3"/><text x="' + (L - 6) + '" y="' + (py(v) + 4) + '" text-anchor="end" font-size="11" fill="#5b6b82">' + v + '%</text>';
+  svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + py(r.config.limite_amarelo) + '" y2="' + py(r.config.limite_amarelo) + '" stroke="#e8b800" stroke-dasharray="4 3"/><line x1="' + L + '" x2="' + (W - R) + '" y1="' + py(r.config.limite_vermelho) + '" y2="' + py(r.config.limite_vermelho) + '" stroke="#d93025" stroke-dasharray="4 3"/>';
+  dias.forEach((d, i) => { svg += '<line x1="' + px(i) + '" x2="' + px(i) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#f0f3f9"/><text x="' + px(i) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="11" font-weight="' + (i === 6 ? 700 : 400) + '" fill="#5b6b82">' + (i === 6 ? "Hoje" : gDM(d)) + '</text>'; });
+  for (const rv of r.reservatorios) {
+    const cor = G_AG_SERIE[rv.chave] || "#144387", pts = s[rv.chave].map((v, i) => v == null ? null : [px(i), py(v), v]);
+    const linha = pts.filter(Boolean).map(p => p[0] + "," + p[1]).join(" ");
+    if (pts.filter(Boolean).length > 1) svg += '<polyline points="' + linha + '" fill="none" stroke="' + cor + '" stroke-width="2.5"/>';
+    pts.forEach((p, i) => { if (p) svg += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="4.5" fill="' + cor + '" stroke="#fff" stroke-width="1.5"><title>' + esc(rv.nome) + ' · ' + gDM(dias[i]) + ': ' + gAgNum(p[2]) + '%</title></circle>'; });
+  }
+  svg += '</svg>';
+  const leg = '<div style="display:flex;gap:16px;flex-wrap:wrap;padding:0 16px 14px;font-size:13px;color:var(--muted)">' + r.reservatorios.map(rv => '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + (G_AG_SERIE[rv.chave] || "#144387") + ';margin-right:6px"></i>' + esc(rv.nome) + '</span>').join("") + '<span>Linha amarela: ' + r.config.limite_amarelo + '% · vermelha: ' + r.config.limite_vermelho + '%</span></div>';
+  return '<div class="admin-card">' + gCabeca("Nível nos últimos 7 dias") + '<div style="padding:8px 16px 4px">' + svg + '</div>' + leg + '</div>';
+}
+function gAgPastilhas(r) {
+  const p = gAgProxima(r), cf = r.config, pct = p.prox ? Math.max(0, Math.min(100, Math.round((cf.ciclo_dias - p.dias) / cf.ciclo_dias * 100))) : 0;
+  const cor = p.dias == null ? "#c5cedc" : p.dias < 0 ? "#d93025" : p.dias <= 3 ? "#e8b800" : "#1a7f3c";
+  const resumo = !p.prox
+    ? '<div class="rh-vazio">Nenhuma troca registrada. Registre a primeira troca para calcular a próxima data.</div>'
+    : '<div style="padding:8px 16px 14px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px"><span>Última troca: <b>' + gDia(p.ult) + '</b></span><span>Próxima troca: <b>' + gDia(p.prox) + '</b> (a cada ' + cf.ciclo_dias + ' dias)</span></div>'
+      + '<div class="g-rank-b" style="height:14px;margin:10px 0"><i style="width:' + pct + '%;background:' + cor + '"></i></div>'
+      + '<div style="font-size:14px;font-weight:600;color:' + cor + '">' + (p.dias < 0 ? "Troca atrasada há " + (-p.dias) + " dia(s)" : p.dias === 0 ? "Trocar hoje" : "Faltam " + p.dias + " dia(s)") + '</div>'
+      + (p.compra ? '<div class="adm-nome" style="padding:6px 0 0">Última compra: ' + gDia(p.compra.data) + (p.compra.quantidade ? " · " + esc(p.compra.quantidade) : "") + '</div>' : '<div class="adm-nome" style="padding:6px 0 0">Nenhuma compra registrada.</div>') + '</div>';
+  const avisos = p.prox ? gTab(["Aviso", "Data", "Situação"], (cf.avisos_dias || []).slice().sort((a, b) => b - a).map(d => {
+    const dt = gSomaDias(p.prox, -d), env = r.avisos.find(a => a.data_troca === p.prox && a.dias_antes === d);
+    return '<tr><td>' + d + ' dia(s) antes</td><td>' + gDia(dt) + '</td><td>' + (env ? gPill("ok", "Enviado " + gDH(env.enviado_em)) : dt < r.hoje ? gPill("mute", "Não enviado") : gPill("warn", "Previsto")) + '</td></tr>';
+  }), "") : "";
+  const hist = gTab(["Data", "Tipo", "Quantidade", "Lote", "Quem", ""], r.pastilhas.slice(0, 12).map(x => '<tr><td>' + gDia(x.data) + '</td><td>' + (x.tipo === "troca" ? gPill("ok", "Troca") : gPill("mute", "Compra")) + '</td><td>' + esc(x.quantidade || "—") + '</td><td>' + esc(x.lote || "—") + '</td><td>' + esc(x.nome) + '</td><td>' + (r.gestor || x.pessoa_id === r.employeeId ? gBtn("Excluir", "gAgPastCancelar('" + x.id + "')", "btn-delete") : "") + '</td></tr>'), "Nenhum lançamento de pastilha.");
+  return '<div class="admin-card">' + gCabeca("Pastilhas de cloro (água de reuso)", gBtn("Registrar compra", "gAgPastForm('compra')") + gBtn("Registrar troca", "gAgPastForm('troca')")) + resumo + (avisos ? '<div style="padding:0 16px 4px;font-weight:600;font-size:13px;color:var(--muted)">Avisos automáticos</div>' + avisos : "") + '</div>'
+    + '<div class="admin-card">' + gCabeca("Histórico de pastilhas") + hist + '</div>';
+}
+function gAgLeituras(r) {
+  return '<div class="admin-card">' + gCabeca("Últimas leituras") + gTab(["Quando", "Reservatório", "Nível", "Origem", "Quem", "Obs", ""], r.leituras.slice(0, 15).map(l => {
+    const rv = r.reservatorios.find(x => x.id === l.reservatorio_id) || {}, est = gAgEstado(Number(l.nivel_pct), r.config);
+    return '<tr><td>' + gDH(l.lido_em) + '</td><td>' + esc(rv.nome || "—") + '</td><td>' + gPill(est === "vermelho" ? "bad" : est === "amarelo" ? "warn" : "ok", gAgNum(l.nivel_pct) + "%") + '</td><td>' + (l.origem === "sensor" ? "Sensor" : "Manual") + '</td><td>' + esc(l.nome) + '</td><td>' + esc(l.obs || "") + (l.tem_foto ? ' ' + gBtn("Foto", "gAgFoto('" + l.id + "')") : "") + '</td><td>' + (r.gestor || l.pessoa_id === r.employeeId ? gBtn("Excluir", "gAgLeituraCancelar('" + l.id + "')", "btn-delete") : "") + '</td></tr>';
+  }), "Nenhuma leitura nos últimos 8 dias.") + '</div>';
+}
 async function gRenderConsumo(c) {
-  const meses = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
-  const agua = [118, 124, 131, 120, 115, 109, 112, 126, 134, 141, 138, 129];
-  const luz = [5420, 5610, 5980, 5730, 5390, 5150, 5260, 5840, 6120, 6480, 6350, 5990];
-  const colunas = (arr, cor, un) => { const mx = Math.max(...arr), mn = Math.min(...arr); return '<div class="g-cols">' + arr.map((v, i) => '<div class="g-col" title="' + meses[i] + ': ' + v.toLocaleString("pt-BR") + ' ' + un + '"><div style="height:' + Math.round(25 + (v - mn) / (mx - mn || 1) * 75) + '%;background:' + cor + '"></div><small>' + meses[i] + '</small></div>').join("") + '</div>'; };
-  const gasta = (rot, n, tot, cor) => '<div class="g-rank"><span>' + esc(rot) + '</span><div class="g-rank-b"><i style="width:' + Math.round(n / tot * 100) + '%;background:' + cor + '"></i></div><b>' + Math.round(n / tot * 100) + '%</b></div>';
-  const topAgua = [["Produção e testes de equipamentos", 46], ["Banheiros e vestiários", 28], ["Copa e limpeza", 14], ["Jardim e lavagem de carros", 12]];
-  const topLuz = [["Ar-condicionado", 38], ["Máquinas e bancadas de teste", 31], ["Iluminação", 14], ["Escritório (computadores)", 11], ["Outros", 6]];
-  const cx = 68;
-  const aviso = '<div class="g-aviso warn">Tela de exemplo. Os números abaixo são fictícios, só para validar o desenho. A leitura real (hidrômetro, medidor de energia ou lançamento da conta) será ligada depois que você aprovar.</div>';
-  const kpis = '<div class="g-kpis">'
-    + '<div class="g-kpi ok"><span class="g-kpi-n">129 m³</span><span class="g-kpi-t">Água no mês</span><small>−6,5% vs mês anterior</small></div>'
-    + '<div class="g-kpi warn"><span class="g-kpi-n">5.990 kWh</span><span class="g-kpi-t">Energia no mês</span><small>−5,7% vs mês anterior</small></div>'
-    + '<div class="g-kpi"><span class="g-kpi-n">R$ 9.870</span><span class="g-kpi-t">Custo estimado do mês</span><small>água R$ 1.480 · energia R$ 8.390</small></div>'
-    + '<div class="g-kpi"><span class="g-kpi-n">' + cx + '%</span><span class="g-kpi-t">Caixa d\'água</span><small>≈ 6.800 L de 10.000 L</small></div></div>';
-  const spark = (arr, cor) => { const mx = Math.max(...arr); return '<div class="gv-spark" aria-hidden="true">' + arr.slice(-8).map(v => '<i style="height:' + Math.round(v / mx * 100) + '%;background:' + cor + '"></i>').join("") + '</div>'; };
-  const media3 = arr => arr.slice(-4, -1).reduce((s, v) => s + v, 0) / 3;
-  const varp = (arr) => Math.round((arr[arr.length - 1] / media3(arr) - 1) * 1000) / 10;
-  const sem = v => v > 15 ? ["#d93025", "Acima da média"] : v > 5 ? ["#e8b800", "Atenção"] : ["#1a7f3c", "Normal"];
-  const fmtv = v => (v > 0 ? "+" : "") + String(v).replace(".", ",") + "%";
-  const A = () => '<div class="g-grid g-2">'
-    + '<div class="admin-card">' + gCabeca("Consumo de água por mês (m³)") + colunas(agua, "#4f8ef7", "m³") + '</div>'
-    + '<div class="admin-card">' + gCabeca("Consumo de energia por mês (kWh)") + colunas(luz, "#f0a43a", "kWh") + '</div></div>'
-    + '<div class="g-grid g-2">'
-    + '<div class="admin-card">' + gCabeca("O que mais gasta água") + '<div style="padding:8px 16px 14px">' + topAgua.map((x, i) => gasta(x[0], x[1], 100, ["#4f8ef7", "#6aa5fa", "#93bdfb", "#bcd6fc"][i])).join("") + '</div></div>'
-    + '<div class="admin-card">' + gCabeca("O que mais gasta energia") + '<div style="padding:8px 16px 14px">' + topLuz.map((x, i) => gasta(x[0], x[1], 100, ["#e8892b", "#f0a43a", "#f4bb6a", "#f8d193", "#fbe3bd"][i])).join("") + '</div></div></div>'
-    + '<div class="admin-card">' + gCabeca("Nível da caixa d\'água (últimos 7 dias)") + '<div class="g-cols" style="height:110px">' + [82, 74, 61, 90, 77, 70, cx].map((v, i) => '<div class="g-col" style="max-width:48px"><div style="height:' + v + '%;background:' + (v < 65 ? "#d95c4a" : "#4f8ef7") + '"></div><small>' + ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Hoje"][i] + '</small></div>').join("") + '</div>'
-    + '<div class="adm-nome" style="padding:0 16px 14px">Alerta previsto: abaixo de 30% (caixa) ou consumo 15% acima da média dos últimos 3 meses.</div></div>';
-  const un = (tit, n, uni, arr, cor, extra) => '<div class="gv-item" style="padding:14px;gap:6px"><span>' + tit + '</span><b style="font-size:26px;color:var(--head)">' + n + ' <small style="font-size:13px;color:var(--muted)">' + uni + '</small></b>' + spark(arr, cor) + '<span style="color:' + sem(varp(arr))[0] + '">' + fmtv(varp(arr)) + ' vs média de 3 meses</span>' + (extra || "") + '</div>';
-  const B = () => '<div class="gv-kan">'
-    + un("Água", 129, "m³", agua, "#4f8ef7", '<span>≈ R$ 1.480 no mês</span>')
-    + un("Energia", "5.990", "kWh", luz, "#f0a43a", '<span>≈ R$ 8.390 no mês</span>')
-    + '<div class="gv-item" style="padding:14px;gap:6px"><span>Caixa d\'água</span><b style="font-size:26px;color:var(--head)">' + cx + '%</b><div class="g-rank-b" style="height:14px"><i style="width:' + cx + '%;background:#4f8ef7"></i></div><span>≈ 6.800 L de 10.000 L · alerta abaixo de 30%</span></div></div>'
-    + '<div class="g-grid g-2">'
-    + '<div class="admin-card">' + gCabeca("O que mais gasta água") + '<div style="padding:8px 16px 14px">' + topAgua.map((x, i) => gasta(x[0], x[1], 100, ["#4f8ef7", "#6aa5fa", "#93bdfb", "#bcd6fc"][i])).join("") + '</div></div>'
-    + '<div class="admin-card">' + gCabeca("O que mais gasta energia") + '<div style="padding:8px 16px 14px">' + topLuz.map((x, i) => gasta(x[0], x[1], 100, ["#e8892b", "#f0a43a", "#f4bb6a", "#f8d193", "#fbe3bd"][i])).join("") + '</div></div></div>';
-  const C = () => {
-    const l = (n, arr, uni, cor) => { const v = varp(arr), s = sem(v); return '<tr><td><strong>' + n + '</strong></td><td>' + arr[arr.length - 1].toLocaleString("pt-BR") + ' ' + uni + '</td><td>' + Math.round(media3(arr)).toLocaleString("pt-BR") + ' ' + uni + '</td><td>' + fmtv(v) + '</td><td><span class="gv-semaf" style="background:' + s[0] + '"></span>' + s[1] + '</td><td style="min-width:90px">' + spark(arr, cor) + '</td></tr>'; };
-    return '<div class="admin-card">' + gCabeca("Semáforo de consumo") + gTab(["Medidor", "Mês atual", "Média 3 meses", "Variação", "Situação", "Últimos meses"], [l("Água", agua, "m³", "#4f8ef7"), l("Energia", luz, "kWh", "#f0a43a"), '<tr><td><strong>Caixa d\'água</strong></td><td>' + cx + '%</td><td>—</td><td>—</td><td><span class="gv-semaf" style="background:#1a7f3c"></span>Normal</td><td>' + spark([82, 74, 61, 90, 77, 70, cx], "#4f8ef7") + '</td></tr>'], "") + '</div>';
-  };
+  c.innerHTML = '<div class="rh-vazio">Carregando…</div>';
+  let r; try { r = await gCall("agua_listar"); } catch (e) { c.innerHTML = '<div class="rh-vazio">' + esc(e.message) + '</div>'; return; }
+  gAg = r;
+  const cf = r.config, p = gAgProxima(r);
+  const alertas = [];
+  for (const rv of r.reservatorios) { const u = r.ultimas[rv.id], e = u ? gAgEstado(Number(u.nivel_pct), cf) : "sem"; if (e === "vermelho") alertas.push('<div class="g-aviso" style="background:#fde4e0;color:#b3261e">' + esc(rv.nome) + ' em ' + gAgNum(u.nivel_pct) + '%: nível crítico (até ' + cf.limite_vermelho + '%).</div>'); else if (e === "amarelo") alertas.push('<div class="g-aviso warn">' + esc(rv.nome) + ' em ' + gAgNum(u.nivel_pct) + '%: atenção (até ' + cf.limite_amarelo + '%).</div>'); }
+  if (p.dias != null && p.dias <= 3) alertas.push('<div class="g-aviso ' + (p.dias < 0 ? "" : "warn") + '"' + (p.dias < 0 ? ' style="background:#fde4e0;color:#b3261e"' : "") + '>Trocar as pastilhas de cloro da água de reuso: ' + (p.dias < 0 ? "atrasada há " + (-p.dias) + " dia(s)" : p.dias === 0 ? "hoje" : "em " + p.dias + " dia(s)") + ' (' + gDia(p.prox) + ').</div>');
+  const kpi = rv => { const u = r.ultimas[rv.id], pct = u ? Number(u.nivel_pct) : null, e = gAgEstado(pct, cf), l = gAgLitros(pct, rv.capacidade_l); return '<div class="g-kpi ' + (e === "vermelho" ? "bad" : e === "amarelo" ? "warn" : e === "ok" ? "ok" : "") + '"><span class="g-kpi-n">' + (pct == null ? "—" : gAgNum(pct) + "%") + '</span><span class="g-kpi-t">' + esc(rv.nome) + '</span><small>' + (l != null ? "≈ " + l.toLocaleString("pt-BR") + " de " + rv.capacidade_l.toLocaleString("pt-BR") + " L · " : rv.capacidade_l ? "Capacidade " + rv.capacidade_l.toLocaleString("pt-BR") + " L · " : "") + (u ? gAgQuando(u.lido_em) : "sem leitura") + '</small></div>'; };
+  const kpis = '<div class="g-kpis">' + r.reservatorios.map(kpi).join("") + '<div class="g-kpi ' + (p.dias == null ? "" : p.dias < 0 ? "bad" : p.dias <= 3 ? "warn" : "ok") + '"><span class="g-kpi-n">' + (p.dias == null ? "—" : p.dias < 0 ? "Atrasada" : p.dias + " d") + '</span><span class="g-kpi-t">Próxima troca de pastilhas</span><small>' + (p.prox ? gDia(p.prox) : "sem troca registrada") + '</small></div></div>';
+  const lancar = rv => gBtn("Lançar leitura", "gAgLeituraForm('" + rv.id + "')");
+  const A = () => '<div class="g-cards">' + r.reservatorios.map(rv => { const u = r.ultimas[rv.id]; return '<div class="admin-card" style="text-align:center">' + gCabeca(esc(rv.nome), lancar(rv)) + '<div style="padding:8px 0 4px">' + gAgCilindro(rv, u, cf, 170) + '</div><div class="adm-nome" style="padding:0 16px 14px">' + esc(rv.descricao || "") + (rv.capacidade_l ? " · " + rv.capacidade_l.toLocaleString("pt-BR") + " L" : "") + '<br>' + (u ? (u.origem === "sensor" ? "Sensor" : "Manual: " + esc(u.nome)) + " · " + gDH(u.lido_em) : "Sem leitura ainda") + '</div></div>'; }).join("") + '</div>';
+  const B = () => '<div class="gv-kan">' + r.reservatorios.map(rv => { const u = r.ultimas[rv.id], pct = u ? Number(u.nivel_pct) : 0, e = gAgEstado(u ? pct : null, cf), cor = e === "sem" ? "#c5cedc" : G_AG_COR[e] || G_AG_COR.ok; return '<div class="gv-item" style="padding:14px;gap:8px"><span>' + esc(rv.nome) + '</span><b style="font-size:26px;color:var(--head)">' + (u ? gAgNum(pct) + "%" : "—") + '</b><div class="g-rank-b" style="height:16px"><i style="width:' + pct + '%;background:' + cor + '"></i></div><span>' + (rv.capacidade_l && u ? "≈ " + gAgLitros(pct, rv.capacidade_l).toLocaleString("pt-BR") + " de " + rv.capacidade_l.toLocaleString("pt-BR") + " L · " : "") + (u ? gAgQuando(u.lido_em) : "sem leitura") + '</span>' + lancar(rv) + '</div>'; }).join("") + '</div>';
+  const C = () => '<div class="admin-card">' + gCabeca("Situação dos reservatórios") + gTab(["Reservatório", "Nível", "Litros", "Situação", "Última leitura", ""], r.reservatorios.map(rv => { const u = r.ultimas[rv.id], pct = u ? Number(u.nivel_pct) : null, e = gAgEstado(pct, cf); return '<tr><td><strong>' + esc(rv.nome) + '</strong></td><td>' + (pct == null ? "—" : gAgNum(pct) + "%") + '</td><td>' + (pct != null && rv.capacidade_l ? gAgLitros(pct, rv.capacidade_l).toLocaleString("pt-BR") + " / " + rv.capacidade_l.toLocaleString("pt-BR") + " L" : "—") + '</td><td>' + (e === "sem" ? gPill("mute", "Sem leitura") : e === "vermelho" ? gPill("bad", "Crítico") : e === "amarelo" ? gPill("warn", "Atenção") : gPill("ok", "Normal")) + '</td><td>' + (u ? gDH(u.lido_em) : "—") + '</td><td>' + lancar(rv) + '</td></tr>'; }), "Nenhum reservatório cadastrado.") + '</div>';
   const desenhar = () => {
     const v = gVisPref("consumo");
-    c.innerHTML = aviso + kpis + '<div class="admin-card">' + gCabeca("Água e energia", gVisBar("consumo", ["Curvas", "Cartões", "Tabela"])) + '</div>' + [A, B, C][v]();
+    c.innerHTML = alertas.join("") + kpis + '<div class="admin-card">' + gCabeca("Água", (r.gestor ? gBtn("Configurar", "gAgConfigForm()") : "") + gVisBar("consumo", ["Cilindros", "Cartões", "Tabela"])) + '<div class="adm-nome" style="padding:0 16px 12px">Leitura manual por enquanto; o sensor de nível gravará aqui depois.</div></div>' + [A, B, C][v]() + gAgGrafico(r) + gAgPastilhas(r) + gAgLeituras(r);
   };
   gRedraw.consumo = desenhar; desenhar();
 }
+function gAgLeituraForm(id) {
+  const r = gAg;
+  rhModalAbrir("Lançar leitura de nível", gGrid(
+    gF("rv", "Reservatório", gSel("rv", gOpts(r.reservatorios.map(x => [x.id, x.nome]), id)), true)
+    + gF("pct", "Nível (%)", gIn("pct", "number", "", 'min="0" max="100" step="0.1" inputmode="decimal" placeholder="Ex.: 72"')) + gF("lit", "ou litros", gIn("lit", "number", "", 'min="0" inputmode="numeric" placeholder="só se tiver capacidade"'))
+    + gF("obs", "Observação", gIn("obs", "text", "", 'maxlength="300"'), true)
+    + gF("foto", "Foto do visor (opcional)", '<input id="gf-foto" type="file" accept="image/*" capture="environment">', true)), "Salvar", async () => {
+    if (gV("pct") === "" && gV("lit") === "") throw new Error("Informe o nível em % ou em litros.");
+    const foto_b64 = await gArquivoB64(document.getElementById("gf-foto").files[0], 800000);
+    await gCall("agua_leitura_registrar", { reservatorio_id: gV("rv"), nivel_pct: gV("pct"), litros: gV("lit"), obs: gV("obs"), foto_b64 });
+    gRecarregar("consumo");
+  });
+}
+function gAgPastForm(tipo) {
+  rhModalAbrir(tipo === "troca" ? "Registrar troca de pastilhas" : "Registrar compra de pastilhas", gGrid(
+    gF("data", tipo === "troca" ? "Data da troca" : "Data da compra", gIn("data", "date", gHoje()))
+    + gF("qtd", "Quantidade", gIn("qtd", "text", "", 'maxlength="60" placeholder="Ex.: 2 kg, 12 pastilhas"'))
+    + gF("lote", "Lote ou nota", gIn("lote", "text", "", 'maxlength="60"')) + gF("obs", "Observação", gIn("obs", "text", "", 'maxlength="300"'))), "Salvar", async () => {
+    if (!gV("data")) throw new Error("Informe a data.");
+    await gCall("agua_pastilha_registrar", { tipo, data: gV("data"), quantidade: gV("qtd"), lote: gV("lote"), obs: gV("obs") });
+    gRecarregar("consumo");
+  });
+}
+function gAgConfigForm() {
+  const r = gAg, cf = r.config;
+  rhModalAbrir("Configurar aba Água", gGrid(
+    gF("ciclo", "Dias entre trocas de pastilha", gIn("ciclo", "number", cf.ciclo_dias, 'min="1" max="365" inputmode="numeric"'), true)
+    + gF("am", "Amarelo até (%)", gIn("am", "number", cf.limite_amarelo, 'min="2" max="99" inputmode="numeric"')) + gF("vm", "Vermelho até (%)", gIn("vm", "number", cf.limite_vermelho, 'min="1" max="98" inputmode="numeric"'))
+    + '<h4 class="g-h full">Capacidade dos reservatórios (litros)</h4>'
+    + r.reservatorios.map(x => gF("cap-" + x.id, x.nome, gIn("cap-" + x.id, "number", x.capacidade_l, 'min="1" inputmode="numeric"'))).join("")), "Salvar", async () => {
+    await gCall("agua_config_salvar", { ciclo_dias: gV("ciclo"), limite_amarelo: gV("am"), limite_vermelho: gV("vm"), reservatorios: r.reservatorios.map(x => ({ id: x.id, capacidade_l: gV("cap-" + x.id) })) });
+    gRecarregar("consumo");
+  });
+}
+function gAgFoto(id) { gAbrirArquivo(() => gCall("agua_foto_url", { id })); }
+function gAgLeituraCancelar(id) { gAcao("consumo", () => gCall("agua_leitura_cancelar", { id }), "Excluir esta leitura?"); }
+function gAgPastCancelar(id) { gAcao("consumo", () => gCall("agua_pastilha_cancelar", { id }), "Excluir este lançamento?"); }
 
 
 // ───────────── Carregadores elétricos ─────────────
