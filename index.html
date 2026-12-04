@@ -1006,12 +1006,23 @@ function isAdmin() {
     return payload.is_admin === true;
   } catch { return false; }
 }
+const MIA_PAGE_KEY = "agente_marketing";
+function paginasDashboards() {
+  return currentPages.filter(pg => pg.key !== MIA_PAGE_KEY);
+}
+function temMia() {
+  return currentPages.some(pg => pg.key === MIA_PAGE_KEY);
+}
+function abrirMia() {
+  abrirPagina(MIA_PAGE_KEY);
+}
 let paginaAtual = null;
 function abrirPagina(key) {
   const pg = currentPages.find(p => p.key === key);
   if (!pg) return;
-  mostrarView("dash", pg.label, "Dashboards");
-  marcarAtivo("dash:" + key);
+  const isMia = key === MIA_PAGE_KEY;
+  mostrarView("dash", isMia ? "Mia" : pg.label, isMia ? "" : "Dashboards");
+  marcarAtivo(isMia ? "mia" : "dash:" + key);
   const loader = document.getElementById("iframe-loader");
   const iframe = document.getElementById("report-iframe");
   if (paginaAtual === key && iframe.getAttribute("src")) return;
@@ -1122,14 +1133,17 @@ const ICONES = {
   smile: '<circle cx="12" cy="12" r="9"/><path d="M8 14c1 1.6 2.4 2.4 4 2.4s3-.8 4-2.4M9 9.5h.01M15 9.5h.01"/>',
   cam: '<path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.5"/>'
 };
-function svgIcone(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONES[n] || "") + '</svg>'; }
+function svgIcone(n) {
+  if (n === "mia") return '<img src="https://srv2004542.hstgr.cloud/mia-avatar.jpg?v=2" alt="" width="24" height="24" style="border-radius:50%;object-fit:cover;flex:none">';
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONES[n] || "") + '</svg>'; }
 // Prévia visual: sem dados pessoais ou operações de reserva. Não é autorização de API.
 function massagemPreviewPermitida() { return !!currentToken && ["lucas.souza","lucas.souza@mcpack.com.br","vania.vasconcellos"].includes(String(currentUser || "").toLowerCase()); }
 function entradasDisponiveis() {
   const e = [];
   if (rhAreas.includes("colaborador")) e.push("colab");
   if (rhAreas.some(a => a.startsWith("rh_"))) e.push("rh");
-  if (currentPages.length) e.push("dash");
+  if (paginasDashboards().length) e.push("dash");
+  if (temMia()) e.push("mia");
   if (rhAreas.some(a => a.startsWith("gestao_"))) e.push("gestao");
   if (isAdmin()) e.push("admin");
   if (massagemPreviewPermitida()) e.push("massagem");
@@ -1143,7 +1157,9 @@ function gruposMenu() {
   if (colab.length) g.push({ k: "colab", t: "Meu cadastro", r: "Meu cad.", i: "user", itens: colab });
   if (rh.length) g.push({ k: "rh", t: "RH", r: "RH", i: "people", itens: rh });
   if (gest.length) g.push({ k: "gestao", t: "Gestão", r: "Gestão", i: "brief", itens: gest });
-  if (currentPages.length) g.push({ k: "dash", t: "Dashboards", r: "Dashb.", i: "chart", itens: [...currentPages].sort((a, b) => a.label.localeCompare(b.label, "pt-BR", { sensitivity: "base" })).map(pg => ({ k: "dash:" + pg.key, l: pg.label, i: "chart", fn: () => abrirPagina(pg.key) })) });
+  const dashboards = paginasDashboards();
+  if (dashboards.length) g.push({ k: "dash", t: "Dashboards", r: "Dashb.", i: "chart", itens: dashboards.sort((a, b) => a.label.localeCompare(b.label, "pt-BR", { sensitivity: "base" })).map(pg => ({ k: "dash:" + pg.key, l: pg.label, i: "chart", fn: () => abrirPagina(pg.key) })) });
+  if (temMia()) g.push({ k: "mia", t: "Mia", r: "Mia", i: "mia", itens: [{ k: "mia", l: "Mia", i: "mia", fn: abrirMia }] });
   if (isAdmin()) g.push({ k: "admin", t: "Acessos", r: "Acessos", i: "shield", itens: [{ k: "admin", l: "Usuários e acessos", i: "shield", fn: irParaAdmin }] });
   if (massagemPreviewPermitida()) g.push({ k: "massagem", t: "Massagem", r: "Mass.", i: "wellness", itens: [{ k: "massagem", l: "Massagem e bem-estar", i: "wellness", fn: abrirMassagem }] });
   const az = (a,b) => a.localeCompare(b, "pt-BR", { sensitivity: "base", numeric: true });
@@ -1154,6 +1170,7 @@ function grupoDaChave(k) {
   if (k === "home") return "home";
   if (k === "admin") return "admin";
   if (k === "massagem") return "massagem";
+  if (k === "mia") return "mia";
   if (k.startsWith("dash:")) return "dash";
   if (k.startsWith("rh:")) { const a = RH_ABAS.find(x => x.key === k.slice(3)); return a ? a.modo : null; }
   return null;
@@ -1227,10 +1244,12 @@ function decidirEntrada(target) {
   if (ent[0] === "gestao") return irParaRH("gestao");
   if (ent[0] === "admin") return irParaAdmin();
   if (ent[0] === "massagem") return abrirMassagem();
+  if (ent[0] === "mia") return abrirMia();
   entrarDashboards();
 }
 function entrarDashboards() {
-  const t = hubTarget && currentPages.find(p => p.key === hubTarget) ? hubTarget : (currentPages[0] ? currentPages[0].key : null);
+  const dashboards = paginasDashboards();
+  const t = (dashboards.find(p => p.key === hubTarget) || dashboards[0])?.key;
   if (t) abrirPagina(t);
 }
 function mostrarHub() {
@@ -1246,6 +1265,7 @@ function mostrarHub() {
     gestao: { t: "Gestão", d: "Visão do gestor, viagens, carros, agenda, salas, ponto, humor e documentos.", i: "brief", fn: "irParaRH('gestao')" },
     admin: { t: "Acessos", d: "Usuários e páginas liberadas nos dashboards.", i: "shield", fn: "irParaAdmin()" },
     dash: { t: "Dashboards", d: "Indicadores comerciais, financeiros e de operação.", i: "chart", fn: "entrarDashboards()" },
+    mia: { t: "Mia", d: "Assistente de IA da MCPack.", i: "mia", fn: "abrirMia()" },
     massagem: { t: "Massagem", d: "Agende seu horário semanal de bem-estar.", i: "wellness", fn: "abrirMassagem()" }
   };
   document.getElementById("hub-cards").innerHTML = entradasDisponiveis().sort((a,b) => defs[a].t.localeCompare(defs[b].t, "pt-BR", { sensitivity: "base", numeric: true })).map(k => {
