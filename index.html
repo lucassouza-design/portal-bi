@@ -277,6 +277,11 @@
   .adm-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 12px; }
   .adm-q { flex:1 1 280px; min-width:200px; padding:9px 12px; border:1px solid var(--border); border-radius:12px; background:var(--bg2); color:var(--text,inherit); font:inherit; font-size:13px; }
   .adm-sel { padding:9px 10px; border:1px solid var(--border); border-radius:12px; background:var(--bg2); color:var(--text,inherit); font:inherit; font-size:13px; }
+  .adm-sort { border:0; padding:0; color:inherit; background:none; font:inherit; text-align:left; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+  .adm-sort:focus-visible { outline:2px solid var(--navy); outline-offset:3px; }
+  .adm-sort span { opacity:.75; }
+  .adm-nome-linha { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .adm-nome-linha input { flex:1 1 190px; min-width:0; }
   .adm-nome { font-size:12px; color:var(--muted); margin-top:2px; }
   .badge-mais { background:transparent; border:1px dashed var(--border); color:var(--muted); border-radius:999px; padding:2px 10px; font-size:11px; font-weight:600; cursor:default; }
   .odoo-pill.port { background:#e1ecfb; color:#1c4f9c; }
@@ -861,8 +866,8 @@
             <span id="adm-count" class="odoo-sub"></span>
           </div>
           <div class="table-scroll">
-            <table class="admin-table">
-              <thead><tr><th>Login</th><th>Nome</th><th>Portal BI</th><th>Odoo</th><th>Páginas liberadas</th><th>Ações</th></tr></thead>
+            <table class="admin-table" data-ts="off">
+              <thead><tr><th scope="col"><button type="button" class="adm-sort" data-adm-sort="login" onclick="admOrdenar('login')">Login<span aria-hidden="true">↕</span></button></th><th scope="col"><button type="button" class="adm-sort" data-adm-sort="nome" onclick="admOrdenar('nome')">Nome<span aria-hidden="true">↕</span></button></th><th scope="col"><button type="button" class="adm-sort" data-adm-sort="portal" onclick="admOrdenar('portal')">Portal BI<span aria-hidden="true">↕</span></button></th><th scope="col"><button type="button" class="adm-sort" data-adm-sort="odoo" onclick="admOrdenar('odoo')">Odoo<span aria-hidden="true">↕</span></button></th><th scope="col"><button type="button" class="adm-sort" data-adm-sort="paginas" onclick="admOrdenar('paginas')">Páginas liberadas<span aria-hidden="true">↕</span></button></th><th scope="col">Ações</th></tr></thead>
               <tbody id="users-tbody"></tbody>
             </table>
           </div>
@@ -876,6 +881,11 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <h3 id="modal-title">Editar usuário</h3>
     <div class="field"><label for="modal-usuario" id="modal-usuario-label">E-mail (será o usuário de acesso)</label><input type="text" id="modal-usuario" placeholder="nome@mcpack.com.br" autocapitalize="none" spellcheck="false"/></div>
+    <div class="field" id="modal-nome-field" hidden>
+      <label for="modal-nome">Nome</label>
+      <div class="adm-nome-linha"><input type="text" id="modal-nome" maxlength="120" autocomplete="off" placeholder="Nome da pessoa"/><button type="button" id="modal-salvar-nome" class="btn-save" onclick="salvarNomeUsuario()">Salvar nome</button></div>
+      <p class="odoo-sub" id="modal-nome-feedback" role="status"></p>
+    </div>
     <div class="field" id="modal-senha-field"><label for="modal-senha">Senha (deixe em branco para não alterar)</label><input type="password" id="modal-senha" placeholder="nova senha"/></div>
     <div class="field">
       <div class="pg-head"><label>Páginas liberadas</label><span id="pg-count" class="odoo-sub"></span></div>
@@ -2183,7 +2193,7 @@ async function irParaAdmin() {
 let admUsers = [];
 async function renderAdminTable() {
   const tbody = document.getElementById("users-tbody");
-  tbody.innerHTML = "<tr><td colspan='5' style='text-align:center;color:var(--muted);padding:20px'>Carregando...</td></tr>";
+  tbody.innerHTML = "<tr><td colspan='6' style='text-align:center;color:var(--muted);padding:20px'>Carregando...</td></tr>";
   try {
     const resp = await fetch(EDGE_URL, {
       method: "POST",
@@ -2192,7 +2202,7 @@ async function renderAdminTable() {
     });
     const data = await resp.json();
     if (!resp.ok || data.error) {
-      tbody.innerHTML = "<tr><td colspan='5'>Erro: " + esc(data.error||"") + "</td></tr>";
+      tbody.innerHTML = "<tr><td colspan='6'>Erro: " + esc(data.error||"") + "</td></tr>";
       return;
     }
     admUsers = (data.users || []).slice().sort((a, b) => (b.is_admin ? 1 : 0) - (a.is_admin ? 1 : 0) || (b.ativo ? 1 : 0) - (a.ativo ? 1 : 0) || a.username.localeCompare(b.username, "pt-BR"));
@@ -2205,7 +2215,7 @@ async function renderAdminTable() {
     } catch (e) { odooErroLista = "Sem conexão com o Odoo"; }
     admDesenhar();
   } catch(e) {
-    tbody.innerHTML = "<tr><td colspan='5'>Erro de conexão.</td></tr>";
+    tbody.innerHTML = "<tr><td colspan='6'>Erro de conexão.</td></tr>";
   }
 }
 function odooSituacao(u) {
@@ -2214,6 +2224,42 @@ function odooSituacao(u) {
   if (!l.vinculado) return "semvinc";
   if (!l.acesso) return "sem";
   return l.tipo === "portal" ? "portal" : "interno";
+}
+let admOrdem = {campo: null, sentido: 1};
+const admColacao = new Intl.Collator("pt-BR", {numeric:true, sensitivity:"base"});
+function admNomeUsuario(u) {
+  const l = odooLinhas[u.id] || {};
+  return [l.nome, l.funcionario?.name]
+    .map(v => typeof v === "string" ? v.trim() : "")
+    .find(v => v && !v.includes("@") && rhNorm(v) !== rhNorm(u.username));
+}
+function admValorOrdem(u, campo) {
+  switch (campo) {
+    case "login": return u.username;
+    case "nome": return admNomeUsuario(u) || "";
+    case "portal": return u.ativo ? "Ativo" : "Inativo";
+    case "odoo": return ({interno:"Odoo: todos os apps",portal:"Só Team Service",sem:"Sem acesso",semvinc:"Sem vínculo"})[odooSituacao(u)] || "";
+    case "paginas": return (u.paginas || []).length;
+    default: return "";
+  }
+}
+function admComparar(a, b) {
+  const {campo, sentido} = admOrdem;
+  const x = admValorOrdem(a, campo), y = admValorOrdem(b, campo);
+  if (campo === "nome" && (!x || !y) && x !== y) return x ? -1 : 1;
+  const ordem = typeof x === "number" ? x - y : admColacao.compare(x, y);
+  return ordem ? ordem * sentido : admColacao.compare(a.username, b.username);
+}
+function admOrdenar(campo) {
+  admOrdem = {campo, sentido: admOrdem.campo === campo ? -admOrdem.sentido : 1};
+  document.querySelectorAll("[data-adm-sort]").forEach(btn => {
+    const ativa = btn.dataset.admSort === campo;
+    const th = btn.closest("th");
+    if (ativa) th.setAttribute("aria-sort", admOrdem.sentido === 1 ? "ascending" : "descending");
+    else th.removeAttribute("aria-sort");
+    btn.querySelector("span").textContent = ativa ? (admOrdem.sentido === 1 ? "↑" : "↓") : "↕";
+  });
+  admDesenhar();
 }
 function admDesenhar() {
   const tbody = document.getElementById("users-tbody"); if (!tbody) return;
@@ -2227,6 +2273,7 @@ function admDesenhar() {
     if (!q) return true;
     return rhNorm([u.username, l.nome, f.name, f.matricula, f.id, f.email].join(" ")).includes(q);
   });
+  if (admOrdem.campo) lista.sort(admComparar);
   const cnt = document.getElementById("adm-count"); if (cnt) cnt.textContent = lista.length + " de " + admUsers.length + " usuários";
   tbody.innerHTML = "";
   if (!lista.length) { tbody.innerHTML = "<tr><td colspan='6' style='text-align:center;color:var(--muted);padding:20px'>Nenhum usuário encontrado.</td></tr>"; return; }
@@ -2238,9 +2285,7 @@ function admDesenhar() {
       + (pg.length > 3 ? `<span class="badge-mais" title="${esc(pg.slice(3).map(p => p.label).join(", "))}">+${pg.length - 3}</span>` : "")
       + (!pg.length ? '<span class="odoo-sub">Nenhuma</span>' : "");
     const disabledAttr = isSelf ? "disabled title='Não é possível alterar seu próprio status'" : "";
-    const nome = [l.nome, l.funcionario?.name]
-      .map(v => typeof v === "string" ? v.trim() : "")
-      .find(v => v && !v.includes("@") && rhNorm(v) !== rhNorm(u.username));
+    const nome = admNomeUsuario(u);
     const matricula = l.funcionario?.matricula;
     const tr = document.createElement("tr");
     tr.innerHTML = `
@@ -2446,6 +2491,7 @@ async function toggleAtivo(username, checkbox) {
 }
 async function abrirModalAdd() {
   editingUser = null;
+  document.getElementById("modal-nome-field").hidden = true;
   document.getElementById("modal-title").textContent = "Novo usuário";
   document.getElementById("modal-usuario-label").textContent = "E-mail (será o usuário de acesso)";
   document.getElementById("modal-usuario").placeholder = "nome@mcpack.com.br";
@@ -2458,6 +2504,9 @@ async function abrirModalAdd() {
 }
 async function abrirModalEdit(id, username) {
   editingUser = { id, username };
+  document.getElementById("modal-nome-field").hidden = false;
+  document.getElementById("modal-nome").value = admNomeUsuario({id, username}) || "";
+  document.getElementById("modal-nome-feedback").textContent = "Salvar nome não altera login, senha ou páginas liberadas.";
   document.getElementById("modal-title").textContent = "Editar: " + username;
   document.getElementById("modal-usuario-label").textContent = "Usuário";
   document.getElementById("modal-usuario").value = username;
@@ -2476,6 +2525,30 @@ async function abrirModalEdit(id, username) {
     await renderCheckboxes(selectedIds);
   } catch { await renderCheckboxes([]); }
   document.getElementById("modal-overlay").classList.add("active");
+}
+async function salvarNomeUsuario() {
+  const alvo = editingUser, token = currentToken;
+  const btn = document.getElementById("modal-salvar-nome"), msg = document.getElementById("modal-nome-feedback");
+  const nome = document.getElementById("modal-nome").value.trim();
+  if (!alvo || !token || btn.disabled) return;
+  if (nome.length > 120 || nome.includes("@")) { msg.textContent = "Digite um nome de até 120 caracteres, sem e-mail."; return; }
+  btn.disabled = true;
+  msg.textContent = "Salvando nome…";
+  try {
+    const resp = await fetch(EDGE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      body: JSON.stringify({ action: "admin_set_name", targetId: alvo.id, nome })
+    });
+    const data = await resp.json();
+    if (currentToken !== token) return;
+    if (!resp.ok || !data.success) { if (editingUser === alvo) msg.textContent = data.error || "Não foi possível salvar o nome."; return; }
+    odooLinhas[alvo.id] = { ...odooLinhas[alvo.id], nome: data.nome };
+    admDesenhar();
+    if (editingUser === alvo) msg.textContent = data.nome ? "Nome salvo." : "Nome do Portal removido. O nome do Odoo, se vinculado, continua visível.";
+  } catch {
+    if (editingUser === alvo && currentToken === token) msg.textContent = "Não foi possível salvar o nome. Tente novamente.";
+  } finally { btn.disabled = false; }
 }
 async function renderCheckboxes(selectedIds) {
   const div = document.getElementById("pages-checkboxes");
@@ -3271,7 +3344,7 @@ carregarSessao();
 })();
 </script>
 <script src="gestao.js?v=20261202-v7"></script>
-<script src="tabelas.js?v=20261202-v3"></script>
+<script src="tabelas.js?v=20261204-v4"></script>
 <script src="i18n.js?v=20261127-grade-massagem"></script>
 </body>
 </html>
