@@ -311,6 +311,15 @@
   .modal-overlay { position:fixed; inset:0; background:rgba(7,18,40,.55); z-index:1000; display:none; align-items:center; justify-content:center; padding:16px; }
   .modal-overlay.active { display:flex; }
   .modal { background:var(--white); border:1px solid var(--border); border-top:4px solid var(--navy); border-radius:18px; padding:28px; width:520px; max-width:100%; max-height:86vh; overflow-y:auto; box-shadow:0 20px 60px rgba(0,0,0,.3); }
+  /* O reset global zera as margens do dialog nativo. Centralizar apenas formulários modais. */
+  dialog.modal[open] {
+    position:fixed;
+    inset:0;
+    margin:auto;
+    height:fit-content;
+    max-width:calc(100vw - 32px);
+    max-height:min(86vh, calc(100dvh - 32px));
+  }
   .modal h3 { font-size:18px; font-weight:700; margin-bottom:20px; color:var(--head); }
   .modal .field { margin-bottom:14px; }
   .modal .field label { font-size:13px; font-weight:600; color:var(--head); display:block; margin-bottom:6px; }
