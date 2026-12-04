@@ -1381,7 +1381,7 @@ async function massagemCarregarStatus(c) {
     if(!d.week){
       grid.style.display="none";renata.style.display="none";slots.replaceChildren();
       title.textContent=d.phase==="waiting"?"Aguardando a reunião de autocuidado":"Horários de massagem encerrados";
-      p.textContent="Novos horários serão disponibilizados somente após a reunião de autocuidado prevista para "+rhFmtData(d.next_meeting)+", às 08h30.";
+      p.textContent="Novos horários serão disponibilizados somente após a reunião de autocuidado prevista para "+rhFmtData(d.next_meeting)+", às 09h10.";
     }else{
       grid.style.display="";renata.style.display="none";
       const livres=Array.isArray(d.available_slots)?d.available_slots.filter(i=>Number.isInteger(i)&&i>=0&&i<16):[];
