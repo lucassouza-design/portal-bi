@@ -115,7 +115,7 @@ async function disparar() {
 
 
 // Aviso das pastilhas de cloro: próxima troca = última troca + ciclo; avisa nos dias de antecedência configurados (padrão 3, 2 e 1),
-// uma vez por data de troca e antecedência, para quem tem a área gestao_consumo (Água).
+// uma vez por data de troca e antecedência, para os usuários da tabela gestao_agua_destinatarios (independe de terem a aba Água).
 async function aguaPastilhas() {
   const hoje = hojeSP();
   const { data: cf } = await supabase.from("gestao_agua_config").select("ciclo_dias, avisos_dias").eq("id", 1).maybeSingle();
@@ -126,7 +126,7 @@ async function aguaPastilhas() {
   if (!(cf.avisos_dias as number[]).includes(dias)) return { acao: "nenhum aviso hoje", proxima_troca: prox, dias };
   const { data: r } = await supabase.from("gestao_agua_avisos").upsert({ data_troca: prox, dias_antes: dias }, { onConflict: "data_troca,dias_antes", ignoreDuplicates: true }).select();
   if (!(r ?? []).length) return { acao: "aviso já enviado", proxima_troca: prox, dias };
-  const { data: ar } = await supabase.from("usuario_areas").select("usuario_id").eq("area_key", "gestao_consumo");
+  const { data: ar } = await supabase.from("gestao_agua_destinatarios").select("usuario_id");
   const { data: us } = await supabase.from("usuarios_portal").select("id").eq("ativo", true).in("id", (ar ?? []).map((x: any) => x.usuario_id).concat([-1]));
   const subs = await inscricoesDe((us ?? []).map((u: any) => u.id));
   const quando = dias === 1 ? "amanhã" : "em " + dias + " dias";

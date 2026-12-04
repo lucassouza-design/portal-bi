@@ -122,3 +122,11 @@ select cron.schedule(
 -- ROLLBACK (manual):
 -- select cron.unschedule('agua-pastilhas-avisar');
 -- drop table public.gestao_agua_avisos, public.gestao_agua_config, public.gestao_agua_pastilhas, public.gestao_agua_leituras, public.gestao_agua_reservatorios;
+
+-- Destinatários do aviso das pastilhas (independente da aba): Marcelo (usuário 2) e Lucymara (usuário 3)
+create table if not exists public.gestao_agua_destinatarios (usuario_id integer primary key, criado_em timestamptz not null default now());
+alter table public.gestao_agua_destinatarios enable row level security;
+comment on table public.gestao_agua_destinatarios is 'Usuários do portal que recebem o aviso push da troca de pastilhas de cloro, independente de terem a aba Água (área gestao_consumo). Acesso só pela Edge Function push-api (service_role); RLS sem policies.';
+comment on column public.gestao_agua_destinatarios.usuario_id is 'usuarios_portal.id.';
+comment on column public.gestao_agua_destinatarios.criado_em is 'Quando foi incluído.';
+insert into public.gestao_agua_destinatarios (usuario_id) values (2), (3) on conflict do nothing;
