@@ -119,6 +119,7 @@ h2.hd{font-size:20px;font-weight:700;margin:14px 0 2px;letter-spacing:-.01em}
 
 <section id="frame" hidden><div class="top"><button type="button" id="fclose" aria-label="Voltar"><svg width="18" height="18" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><span id="ftitle"></span></div><iframe id="fif" title="" allow="fullscreen"></iframe></section>
 
+<script src="../massagem-avisos.js"></script>
 <script>
 "use strict";
 const BASE = "https://igsoruvlyvydocdfatde.supabase.co/functions/v1/";
@@ -133,7 +134,7 @@ const T = {
     anivHoje: "Feliz aniversário, {n}! 🎂", anivSub: "A equipe MCPack comemora com você.", empHoje: "Você completa {a} {anos} de MCPack!", ano: "ano", anos: "anos", empSub: "Obrigado por fazer parte da equipe.", docNovo: "Novo documento disponível",
     atalhos: "Atalhos", suaMassagem: "Sua massagem", semMassagem: "Sem horário marcado", verMassagem: "Ver agenda", avisosRec: "Avisos recentes", nenhumAviso: "Nenhum aviso por enquanto.", verTodos: "Ver todos", lerTudo: "Marcar tudo como lido", novo: "Novo", lido: "Lido", abrir: "Abrir",
     svTit: "Serviços", svSub: "Tudo o que a MCPack oferece para você", massagem: "Massagem", massagemSub: "Reserve seu horário", dash: "Dashboards", dashSub: "Relatórios e painéis", aberto: "Aberto", breve: "Em breve", autoc: "Autocuidado", autocSub: "Novidades por aqui", novosSv: "Novos serviços", novosSvSub: "Entram aqui, sem criar aba",
-    mTitulo: "Massagem", agendaDe: "Agenda de {d}", livres: "{n} de 16 horários livres.", bloqueada: "Agenda bloqueada.", aguardaPri: "Aguardando o fim da prioridade.", nenhumH: "Nenhum horário disponível.", aguardaReuniao: "Aguardando a reunião de autocuidado", encerrada: "Horários de massagem encerrados", novosApos: "Novos horários saem após a reunião de {d}, às 09h10.", reservado: "Reservado", meu: "Meu horário", livre: "Livre", confirmar: "Confirmar horário", cancelar: "Cancelar meu horário", naoQuero: "Não quero nesta semana", confirmado: "Agendamento confirmado: {d} às {h}", nenhumAg: "Nenhum agendamento confirmado.", okReserva: "Agendamento confirmado.", okCal: "Agendamento confirmado e evento adicionado ao seu Outlook.", okCancel: "Agendamento cancelado.", okDecl: "Resposta registrada.", enviando: "Enviando…", errAgenda: "Não foi possível consultar a agenda.", errAcao: "Não foi possível concluir.", confCancel: "Cancelar seu agendamento?", confDecl: "Confirmar que você não deseja agendar massagem nesta semana?",
+    mTitulo: "Massagem", agendaDe: "Agenda de {d}", livres: "{n} de 16 horários livres.", bloqueada: "Agenda bloqueada.", aguardaPri: "Aguardando o fim da prioridade.", nenhumH: "Nenhum horário disponível.", aguardaReuniao: "Aguardando a reunião de autocuidado", aguardaRelatorio: "Aguardando o relatório do Teams", avisoEsperaRelatorio: "O relatório de presença do Teams ainda não chegou ao Portal. Se você tiver prioridade, receberá uma notificação no celular se os avisos estiverem ativados. Acompanhe também o sininho ou atualize esta tela.", massagemPriAviso: "Sua prioridade na massagem começou", massagemGeralAviso: "Agenda de massagem aberta para todos", massagemAvisoDetalhe: "Confira os horários disponíveis.", encerrada: "Horários de massagem encerrados", novosApos: "Novos horários saem após a reunião de {d}, às 09h10.", reservado: "Reservado", meu: "Meu horário", livre: "Livre", confirmar: "Confirmar horário", cancelar: "Cancelar meu horário", naoQuero: "Não quero nesta semana", confirmado: "Agendamento confirmado: {d} às {h}", nenhumAg: "Nenhum agendamento confirmado.", okReserva: "Agendamento confirmado.", okCal: "Agendamento confirmado e evento adicionado ao seu Outlook.", okCancel: "Agendamento cancelado.", okDecl: "Resposta registrada.", enviando: "Enviando…", errAgenda: "Não foi possível consultar a agenda.", errAcao: "Não foi possível concluir.", confCancel: "Cancelar seu agendamento?", confDecl: "Confirmar que você não deseja agendar massagem nesta semana?",
     pushT: "Avisos no celular", pushD: "Receba um aviso quando a agenda de massagem abrir.", pushOn: "Ativar avisos", pushOff: "Desativar avisos", pushAtivo: "Avisos ativados neste aparelho.", pushInativo: "Avisos desativados.", pushNeg: "Avisos bloqueados no navegador. Libere nas configurações do aparelho.", pushIos: "No iPhone, instale o app (Compartilhar > Adicionar à Tela de Início) e abra por ele para ativar os avisos.", pushErr: "Não foi possível ativar os avisos.", pTitulo: "Perfil", apelido: "Como você quer ser chamado", salvar: "Salvar", salvo: "Salvo.", pref: "Preferências", tema: "Tema", idioma: "Idioma", claro: "Claro", escuro: "Escuro", sair: "Sair", instalar: "Instalar aplicativo", instTitulo: "Instalar no celular", instAndroidMenu: "Android: no Chrome, abra o menu e escolha Instalar aplicativo ou Adicionar à tela inicial.", instAndroid: "Toque em Instalar para ter o MCPack na tela inicial.", instIos: "No iPhone: toque em Compartilhar e depois em Adicionar à Tela de Início.", docs: "Meus documentos", nenhumDoc: "Nenhum documento publicado ainda.", voltar: "Voltar", carregando: "Carregando…", sessao: "Sua sessão expirou. Entre novamente.", semDash: "Nenhum dashboard liberado para o seu usuário.", offline: "Sem conexão.",
     loginNote: "Acesso restrito a colaboradores MCPack. Instale pelo menu do navegador para abrir como app." },
   es: { loginTitulo: "Portal del Colaborador", loginTag: "Una forma simple de ver todo lo que necesitas, en un solo lugar.", userPh: "Usuario o correo", passPh: "Contraseña", entrar: "Entrar", entrando: "Entrando…", preencha: "Completa usuario y contraseña.", falhaLogin: "Usuario o contraseña incorrectos.", semRede: "Sin conexión. Inténtalo de nuevo.",
@@ -141,7 +142,7 @@ const T = {
     anivHoje: "¡Feliz cumpleaños, {n}! 🎂", anivSub: "El equipo MCPack lo celebra contigo.", empHoje: "¡Hoy cumples {a} {anos} en MCPack!", ano: "año", anos: "años", empSub: "Gracias por ser parte del equipo.", docNovo: "Nuevo documento disponible",
     atalhos: "Accesos", suaMassagem: "Tu masaje", semMassagem: "Sin horario reservado", verMassagem: "Ver agenda", avisosRec: "Avisos recientes", nenhumAviso: "Sin avisos por ahora.", verTodos: "Ver todos", lerTudo: "Marcar todo como leído", novo: "Nuevo", lido: "Leído", abrir: "Abrir",
     svTit: "Servicios", svSub: "Todo lo que MCPack ofrece para ti", massagem: "Masaje", massagemSub: "Reserva tu horario", dash: "Dashboards", dashSub: "Reportes y paneles", aberto: "Abierto", breve: "Próximamente", autoc: "Autocuidado", autocSub: "Novedades por aquí", novosSv: "Nuevos servicios", novosSvSub: "Entran aquí, sin crear pestaña",
-    mTitulo: "Masaje", agendaDe: "Agenda del {d}", livres: "{n} de 16 horarios libres.", bloqueada: "Agenda bloqueada.", aguardaPri: "Esperando el fin de la prioridad.", nenhumH: "Ningún horario disponible.", aguardaReuniao: "Esperando la reunión de autocuidado", encerrada: "Horarios de masaje cerrados", novosApos: "Nuevos horarios salen después de la reunión del {d}, a las 09:10.", reservado: "Reservado", meu: "Mi horario", livre: "Libre", confirmar: "Confirmar horario", cancelar: "Cancelar mi horario", naoQuero: "No quiero esta semana", confirmado: "Reserva confirmada: {d} a las {h}", nenhumAg: "Ninguna reserva confirmada.", okReserva: "Reserva confirmada.", okCal: "Reserva confirmada y evento agregado a tu Outlook.", okCancel: "Reserva cancelada.", okDecl: "Respuesta registrada.", enviando: "Enviando…", errAgenda: "No fue posible consultar la agenda.", errAcao: "No fue posible completar.", confCancel: "¿Cancelar tu reserva?", confDecl: "¿Confirmas que no deseas reservar masaje esta semana?",
+    mTitulo: "Masaje", agendaDe: "Agenda del {d}", livres: "{n} de 16 horarios libres.", bloqueada: "Agenda bloqueada.", aguardaPri: "Esperando el fin de la prioridad.", nenhumH: "Ningún horario disponible.", aguardaReuniao: "Esperando la reunión de autocuidado", aguardaRelatorio: "Esperando el informe de Teams", avisoEsperaRelatorio: "El informe de asistencia de Teams aún no ha llegado al Portal. Si tienes prioridad y los avisos están activados, recibirás una notificación en el móvil. Revisa también la campana o actualiza esta pantalla.", massagemPriAviso: "Comenzó tu prioridad para el masaje", massagemGeralAviso: "Agenda de masajes abierta para todos", massagemAvisoDetalhe: "Consulta los horarios disponibles.", encerrada: "Horarios de masaje cerrados", novosApos: "Nuevos horarios salen después de la reunión del {d}, a las 09:10.", reservado: "Reservado", meu: "Mi horario", livre: "Libre", confirmar: "Confirmar horario", cancelar: "Cancelar mi horario", naoQuero: "No quiero esta semana", confirmado: "Reserva confirmada: {d} a las {h}", nenhumAg: "Ninguna reserva confirmada.", okReserva: "Reserva confirmada.", okCal: "Reserva confirmada y evento agregado a tu Outlook.", okCancel: "Reserva cancelada.", okDecl: "Respuesta registrada.", enviando: "Enviando…", errAgenda: "No fue posible consultar la agenda.", errAcao: "No fue posible completar.", confCancel: "¿Cancelar tu reserva?", confDecl: "¿Confirmas que no deseas reservar masaje esta semana?",
     pushT: "Avisos en el celular", pushD: "Recibe un aviso cuando se abra la agenda de masaje.", pushOn: "Activar avisos", pushOff: "Desactivar avisos", pushAtivo: "Avisos activados en este dispositivo.", pushInativo: "Avisos desactivados.", pushNeg: "Avisos bloqueados en el navegador. Habilítalos en la configuración del dispositivo.", pushIos: "En iPhone, instala la app (Compartir > Añadir a pantalla de inicio) y ábrela desde ahí para activar los avisos.", pushErr: "No fue posible activar los avisos.", pTitulo: "Perfil", apelido: "Cómo quieres que te llamen", salvar: "Guardar", salvo: "Guardado.", pref: "Preferencias", tema: "Tema", idioma: "Idioma", claro: "Claro", escuro: "Oscuro", sair: "Salir", instalar: "Instalar aplicación", instTitulo: "Instalar en el celular", instAndroidMenu: "Android: en Chrome, abre el menú y elige Instalar aplicación o Añadir a pantalla de inicio.", instAndroid: "Toca Instalar para tener MCPack en la pantalla de inicio.", instIos: "En iPhone: toca Compartir y luego Añadir a pantalla de inicio.", docs: "Mis documentos", nenhumDoc: "Aún no hay documentos publicados.", voltar: "Volver", carregando: "Cargando…", sessao: "Tu sesión expiró. Entra de nuevo.", semDash: "Ningún dashboard habilitado para tu usuario.", offline: "Sin conexión.",
     loginNote: "Acceso restringido a colaboradores MCPack. Instálala desde el menú del navegador para abrirla como app." },
   en: { loginTitulo: "Employee Portal", loginTag: "A simple way to see everything you need, in one place.", userPh: "Username or email", passPh: "Password", entrar: "Sign in", entrando: "Signing in…", preencha: "Enter your username and password.", falhaLogin: "Wrong username or password.", semRede: "No connection. Try again.",
@@ -149,7 +150,7 @@ const T = {
     anivHoje: "Happy birthday, {n}! 🎂", anivSub: "The MCPack team celebrates with you.", empHoje: "You complete {a} {anos} at MCPack!", ano: "year", anos: "years", empSub: "Thank you for being part of the team.", docNovo: "New document available",
     atalhos: "Shortcuts", suaMassagem: "Your massage", semMassagem: "No slot booked", verMassagem: "See schedule", avisosRec: "Recent notices", nenhumAviso: "No notices for now.", verTodos: "See all", lerTudo: "Mark all as read", novo: "New", lido: "Read", abrir: "Open",
     svTit: "Services", svSub: "Everything MCPack offers you", massagem: "Massage", massagemSub: "Book your slot", dash: "Dashboards", dashSub: "Reports and panels", aberto: "Open", breve: "Coming soon", autoc: "Self-care", autocSub: "News coming here", novosSv: "New services", novosSvSub: "They appear here, no new tab",
-    mTitulo: "Massage", agendaDe: "Schedule for {d}", livres: "{n} of 16 slots free.", bloqueada: "Schedule locked.", aguardaPri: "Waiting for the priority window to end.", nenhumH: "No slots available.", aguardaReuniao: "Waiting for the self-care meeting", encerrada: "Massage slots closed", novosApos: "New slots open after the meeting on {d}, at 9:10 am.", reservado: "Booked", meu: "My slot", livre: "Free", confirmar: "Confirm slot", cancelar: "Cancel my slot", naoQuero: "Skip this week", confirmado: "Booking confirmed: {d} at {h}", nenhumAg: "No confirmed booking.", okReserva: "Booking confirmed.", okCal: "Booking confirmed and event added to your Outlook.", okCancel: "Booking cancelled.", okDecl: "Answer recorded.", enviando: "Sending…", errAgenda: "Could not load the schedule.", errAcao: "Could not complete.", confCancel: "Cancel your booking?", confDecl: "Confirm you don't want a massage this week?",
+    mTitulo: "Massage", agendaDe: "Schedule for {d}", livres: "{n} of 16 slots free.", bloqueada: "Schedule locked.", aguardaPri: "Waiting for the priority window to end.", nenhumH: "No slots available.", aguardaReuniao: "Waiting for the self-care meeting", aguardaRelatorio: "Waiting for the Teams report", avisoEsperaRelatorio: "The Teams attendance report has not reached the portal yet. If you have priority and alerts are on, you’ll get a phone notification. You can also check the bell or refresh this page.", massagemPriAviso: "Your massage priority window started", massagemGeralAviso: "Massage booking is open to everyone", massagemAvisoDetalhe: "Check the available time slots.", encerrada: "Massage slots closed", novosApos: "New slots open after the meeting on {d}, at 9:10 am.", reservado: "Booked", meu: "My slot", livre: "Free", confirmar: "Confirm slot", cancelar: "Cancel my slot", naoQuero: "Skip this week", confirmado: "Booking confirmed: {d} at {h}", nenhumAg: "No confirmed booking.", okReserva: "Booking confirmed.", okCal: "Booking confirmed and event added to your Outlook.", okCancel: "Booking cancelled.", okDecl: "Answer recorded.", enviando: "Sending…", errAgenda: "Could not load the schedule.", errAcao: "Could not complete.", confCancel: "Cancel your booking?", confDecl: "Confirm you don't want a massage this week?",
     pushT: "Phone alerts", pushD: "Get an alert when the massage schedule opens.", pushOn: "Turn on alerts", pushOff: "Turn off alerts", pushAtivo: "Alerts are on for this device.", pushInativo: "Alerts are off.", pushNeg: "Alerts are blocked in the browser. Allow them in the device settings.", pushIos: "On iPhone, install the app (Share > Add to Home Screen) and open it from there to turn on alerts.", pushErr: "Could not turn on alerts.", pTitulo: "Profile", apelido: "How you want to be called", salvar: "Save", salvo: "Saved.", pref: "Preferences", tema: "Theme", idioma: "Language", claro: "Light", escuro: "Dark", sair: "Sign out", instalar: "Install app", instTitulo: "Install on your phone", instAndroidMenu: "Android: in Chrome, open the menu and choose Install app or Add to Home screen.", instAndroid: "Tap Install to add MCPack to your home screen.", instIos: "On iPhone: tap Share, then Add to Home Screen.", docs: "My documents", nenhumDoc: "No documents published yet.", voltar: "Back", carregando: "Loading…", sessao: "Your session expired. Sign in again.", semDash: "No dashboards enabled for your user.", offline: "No connection.",
     loginNote: "Restricted to MCPack employees. Install from the browser menu to open it as an app." }
 };
@@ -222,7 +223,7 @@ async function doLogin(ev) {
   finally { b.disabled = false; b.textContent = t("entrar"); }
 }
 function showLogin(msg) {
-  tok = ""; ls.del("mcpack_app_token");
+  tok = ""; mass = null; ls.del("mcpack_app_token");
   $("#login").hidden = false; ["#bar", "#hello", "#tabs"].forEach(s => $(s).hidden = true); $("#view").innerHTML = "";
   $("#u").value = ls.get("mcpack_app_user") || ""; $("#p").value = "";
   if (msg) { $("#lerr").textContent = msg; $("#lerr").hidden = false; }
@@ -239,11 +240,30 @@ const marcarLido = ks => { const s = lidos(); ks.forEach(k => s.add(k)); ls.set(
 const nomeExib = () => apelido || (central && central.nome) || sugestao || (user || "").split(/[.@\s_-]+/)[0];
 function avisosList() {
   const l = lidos();
-  return ((central && central.colab) || []).map(x => ({ ...x, novo: x.tipo === "documento" ? !l.has(chave(x)) && x.novo : !l.has(chave(x)) && x.novo }));
+  const m = MassagemAvisos.notice(mass);
+  return [...(m ? [m] : []), ...((central && central.colab) || [])].map(x => ({ ...x, novo: x.novo && !l.has(chave(x)) }));
 }
 async function loadCentral() { try { const { j } = await api("avisos-api", { action: "central" }); if (j.ok) central = j; } catch (e) { if (e.expired) throw e; } }
 async function loadPerfil() { try { const { j } = await api("avisos-api", { action: "perfil_get" }); if (j.ok) { apelido = j.apelido || null; sugestao = j.sugestao || ""; } } catch (e) { if (e.expired) throw e; } }
-async function loadMass() { try { const { r, j } = await api("massagem-api", { action: "status" }); mass = (r.ok && j.ok) ? j : null; } catch (e) { if (e.expired) throw e; mass = null; } }
+async function loadMass() {
+  const token = tok;
+  try { const { r, j } = await api("massagem-api", { action: "status" }); if (tok === token) mass = (r.ok && j.ok) ? j : null; }
+  catch (e) { if (tok !== token) return; if (e.expired) throw e; mass = null; }
+}
+let mPollBusy = false;
+setInterval(async () => {
+  if (!tok || document.hidden || mPollBusy || mBusy || !MassagemAvisos.monitoring()) return;
+  const old = MassagemAvisos.notice(mass)?.id, tinhaAgenda = !!mass?.week;
+  mPollBusy = true;
+  try {
+    await loadMass();
+    if (!tok || !$("#login").hidden) return;
+    if (old !== MassagemAvisos.notice(mass)?.id) paintTabs();
+    const mudouEspera = !mass?.week && (!!$("#mass-espera-relatorio") !== MassagemAvisos.waiting(mass));
+    if (cur === "massagem" && !mBusy && ((!tinhaAgenda && mass?.week) || mudouEspera)) mDraw();
+  } catch (e) { if (e.expired) showLogin(e.message); }
+  finally { mPollBusy = false; }
+}, 60000);
 
 /* ---------- casca ---------- */
 const TABS = [["inicio", "home"], ["avisos", "bell"], ["servicos", "grid"], ["perfil", "user"]];
@@ -275,6 +295,7 @@ function avItem(x) {
   let ti, su, ico = "bell";
   if (x.tipo === "aniversario") { ti = t("anivHoje", { n: central.nome || nomeExib() }); su = t("anivSub"); ico = "cake"; }
   else if (x.tipo === "tempo_empresa") { ti = t("empHoje", { a: x.anos, anos: x.anos === 1 ? t("ano") : t("anos") }); su = t("empSub"); ico = "heart"; }
+  else if (x.tipo === "massagem") { ti = t(x.fase === "prioridade" ? "massagemPriAviso" : "massagemGeralAviso"); su = t("massagemAvisoDetalhe"); ico = "heart"; }
   else { ti = x.titulo + (x.competencia ? " · " + x.competencia : ""); su = t("docNovo"); ico = "doc"; }
   return '<button class="item' + (x.novo ? " new" : "") + '" data-aviso="' + esc(chave(x)) + '"><span class="ic">' + svg(ico) + '</span><span><b>' + esc(ti) + '</b><span class="m">' + esc(su) + '</span></span>' + (x.novo ? '<span class="pill w">' + t("novo") + '</span>' : '') + '</button>';
 }
@@ -283,20 +304,20 @@ async function vInicio() {
   v.innerHTML = '<div class="spin">' + t("carregando") + '</div>';
   await Promise.all([central ? 0 : loadCentral(), mass ? 0 : loadMass()]).catch(e => { if (e.expired) showLogin(e.message); });
   if (cur !== "inicio") return; paintShell();
-  const av = avisosList(); const hoje = av.filter(x => x.tipo !== "documento" && x.novo)[0];
+  const av = avisosList(); const hoje = av.filter(x => (x.tipo === "aniversario" || x.tipo === "tempo_empresa") && x.novo)[0];
   let h = "";
   if (hoje) h += '<div class="aniv"><b>' + esc(hoje.tipo === "aniversario" ? t("anivHoje", { n: central.nome || nomeExib() }) : t("empHoje", { a: hoje.anos, anos: hoje.anos === 1 ? t("ano") : t("anos") })) + '</b><br><span class="mut">' + esc(hoje.tipo === "aniversario" ? t("anivSub") : t("empSub")) + '</span></div>';
   h += '<div class="grid"><div class="sc" data-go="avisos"><span>' + svg("bell") + '</span>' + t("avisos") + '</div><div class="sc" data-go="massagem"><span>' + svg("heart") + '</span>' + t("massagem") + '</div>' + (pages.length ? '<div class="sc" data-go="servicos"><span>' + svg("chart") + '</span>' + t("dash") + '</div>' : '') + '<div class="sc" data-go="perfil"><span>' + svg("user") + '</span>' + t("perfil") + '</div></div>';
   let mt = t("semMassagem"), ms = t("verMassagem");
   if (mass && mass.week && mass.mine != null) { mt = fmtD(mass.week.date) + ", " + hora(mass.mine); ms = t("okReserva").replace(".", ""); }
   h += '<div class="card" data-go="massagem" style="cursor:pointer"><div class="k">' + t("suaMassagem") + '</div><div class="big">' + esc(mt) + '</div><div class="mut">' + esc(ms) + '</div></div>';
-  h += '<div class="card"><div class="k">' + t("avisosRec") + '</div>' + (av.length ? av.slice(0, 3).map(x => '<div class="li" data-go="avisos"><span><b>' + esc(x.tipo === "documento" ? x.titulo : (x.tipo === "aniversario" ? t("anivHoje", { n: central.nome || nomeExib() }) : t("empHoje", { a: x.anos, anos: x.anos === 1 ? t("ano") : t("anos") }))) + '</b></span>' + (x.novo ? '<span class="pill w">' + t("novo") + '</span>' : '<span class="pill f">' + t("lido") + '</span>') + '</div>').join("") : '<div class="mut" style="padding-top:8px">' + t("nenhumAviso") + '</div>') + '</div>';
+  h += '<div class="card"><div class="k">' + t("avisosRec") + '</div>' + (av.length ? av.slice(0, 3).map(x => '<div class="li" data-go="avisos"><span><b>' + esc(x.tipo === "massagem" ? t(x.fase === "prioridade" ? "massagemPriAviso" : "massagemGeralAviso") : x.tipo === "documento" ? x.titulo : (x.tipo === "aniversario" ? t("anivHoje", { n: central.nome || nomeExib() }) : t("empHoje", { a: x.anos, anos: x.anos === 1 ? t("ano") : t("anos") }))) + '</b></span>' + (x.novo ? '<span class="pill w">' + t("novo") + '</span>' : '<span class="pill f">' + t("lido") + '</span>') + '</div>').join("") : '<div class="mut" style="padding-top:8px">' + t("nenhumAviso") + '</div>') + '</div>';
   v.innerHTML = h;
 }
 async function vAvisos() {
   const v = $("#view");
   v.innerHTML = '<h2 class="hd">' + t("avisos") + '</h2><div class="spin">' + t("carregando") + '</div>';
-  try { await loadCentral(); } catch (e) { if (e.expired) return showLogin(e.message); }
+  try { await Promise.all([loadCentral(), loadMass()]); } catch (e) { if (e.expired) return showLogin(e.message); }
   if (cur !== "avisos") return; paintShell();
   const av = avisosList();
   v.innerHTML = '<h2 class="hd">' + t("avisos") + '</h2>' + (av.some(x => x.novo) ? '<button class="btn o" id="lerTudo" style="margin-top:8px">' + t("lerTudo") + '</button>' : '') + (av.length ? av.map(avItem).join("") : '<div class="card mut">' + t("nenhumAviso") + '</div>') + '<button class="item" data-go="docs"><span class="ic">' + svg("doc") + '</span><span><b>' + t("docs") + '</b></span></button>';
@@ -389,7 +410,10 @@ function mDraw() {
   if (!d) { v.innerHTML = mAnchor() + '<div class="msg er">' + t("errAgenda") + '</div>'; return; }
   let h = mAnchor();
   if (!d.week) {
-    h += '<div class="card"><div class="big">' + t(d.phase === "waiting" ? "aguardaReuniao" : "encerrada") + '</div><div class="mut" style="margin-top:6px">' + t("novosApos", { d: d.next_meeting ? fmtD(d.next_meeting) : "—" }) + '</div></div><div id="pushSlot"></div>';
+    const espera = MassagemAvisos.waiting(d);
+    const titulo = t(espera ? "aguardaRelatorio" : d.phase === "waiting" ? "aguardaReuniao" : "encerrada");
+    const texto = espera ? t("avisoEsperaRelatorio") : t("novosApos", { d: d.next_meeting ? fmtD(d.next_meeting) : "—" });
+    h += '<div class="card" role="status"' + (espera ? ' id="mass-espera-relatorio"' : '') + '><div class="big">' + esc(titulo) + '</div><div class="mut" style="margin-top:6px">' + esc(texto) + '</div></div><div id="pushSlot"></div>';
     v.innerHTML = h; pushMount(); return;
   }
   const livres = (Array.isArray(d.available_slots) ? d.available_slots : []).filter(i => Number.isInteger(i) && i >= 0 && i < 16);
@@ -474,7 +498,7 @@ document.addEventListener("click", ev => {
   const g = ev.target.closest("[data-go]"); if (g) return go(g.dataset.go);
   const d = ev.target.closest("[data-dash]"); if (d) { location.hash = "#dash-" + d.dataset.dash; return; }
   const dc = ev.target.closest("[data-doc]"); if (dc) return abrirDoc(dc.dataset.doc);
-  const av = ev.target.closest("[data-aviso]"); if (av) { marcarLido([av.dataset.aviso]); const x = avisosList().find(y => chave(y) === av.dataset.aviso); if (x && x.tipo === "documento") return go("docs"); return vAvisos(); }
+  const av = ev.target.closest("[data-aviso]"); if (av) { marcarLido([av.dataset.aviso]); const x = avisosList().find(y => chave(y) === av.dataset.aviso); if (x && x.tipo === "documento") return go("docs"); if (x && x.tipo === "massagem") return go("massagem"); return vAvisos(); }
   const s = ev.target.closest("[data-slot]"); if (s && !s.disabled) { mSel = +s.dataset.slot; mMsg = null; return mDraw(); }
   if (ev.target.closest("#mOk")) return mAcao("book");
   if (ev.target.closest("#mCancel")) return mAcao(mass && mass.mine != null ? "cancel" : "decline");
