@@ -277,9 +277,10 @@
   .adm-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 12px; }
   .adm-q { flex:1 1 280px; min-width:200px; padding:9px 12px; border:1px solid var(--border); border-radius:12px; background:var(--bg2); color:var(--text,inherit); font:inherit; font-size:13px; }
   .adm-sel { padding:9px 10px; border:1px solid var(--border); border-radius:12px; background:var(--bg2); color:var(--text,inherit); font:inherit; font-size:13px; }
-  .adm-sort { border:0; padding:0; color:inherit; background:none; font:inherit; text-align:left; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+  .adm-sort { border:0; padding:3px 5px; min-height:28px; color:inherit; background:none; font:inherit; text-align:left; cursor:pointer; display:inline-flex; align-items:center; gap:10px; white-space:nowrap; }
   .adm-sort:focus-visible { outline:2px solid var(--navy); outline-offset:3px; }
-  .adm-sort span { opacity:.75; }
+  .adm-sort span { opacity:.75; display:inline-grid; place-items:center; flex:0 0 18px; width:18px; font-size:14px; line-height:1; }
+  .adm-login-status { margin-top:6px; }
   .adm-nome-linha { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
   .adm-nome-linha input { flex:1 1 190px; min-width:0; }
   .adm-nome { font-size:12px; color:var(--muted); margin-top:2px; }
@@ -867,7 +868,7 @@
           </div>
           <div class="table-scroll">
             <table class="admin-table" data-ts="off">
-              <thead><tr><th scope="col"><button type="button" class="adm-sort" data-adm-sort="login" onclick="admOrdenar('login')">Login<span aria-hidden="true">↕</span></button></th><th scope="col"><button type="button" class="adm-sort" data-adm-sort="nome" onclick="admOrdenar('nome')">Nome<span aria-hidden="true">↕</span></button></th><th scope="col"><button type="button" class="adm-sort" data-adm-sort="portal" onclick="admOrdenar('portal')">Portal BI<span aria-hidden="true">↕</span></button></th><th scope="col"><button type="button" class="adm-sort" data-adm-sort="odoo" onclick="admOrdenar('odoo')">Odoo<span aria-hidden="true">↕</span></button></th><th scope="col"><button type="button" class="adm-sort" data-adm-sort="paginas" onclick="admOrdenar('paginas')">Páginas liberadas<span aria-hidden="true">↕</span></button></th><th scope="col">Ações</th></tr></thead>
+              <thead><tr><th scope="col"><button type="button" class="adm-sort" data-adm-sort="matricula" onclick="admOrdenar('matricula')">Matrícula<span aria-hidden="true">↕</span></button></th><th scope="col"><button type="button" class="adm-sort" data-adm-sort="odoo" onclick="admOrdenar('odoo')">ID Odoo<span aria-hidden="true">↕</span></button></th><th scope="col"><button type="button" class="adm-sort" data-adm-sort="nome" onclick="admOrdenar('nome')">Nome<span aria-hidden="true">↕</span></button></th><th scope="col"><button type="button" class="adm-sort" data-adm-sort="login" onclick="admOrdenar('login')" title="Ordenar pelo login">Portal BI<span aria-hidden="true">↕</span></button></th><th scope="col"><button type="button" class="adm-sort" data-adm-sort="paginas" onclick="admOrdenar('paginas')">Páginas liberadas<span aria-hidden="true">↕</span></button></th><th scope="col">Ações</th></tr></thead>
               <tbody id="users-tbody"></tbody>
             </table>
           </div>
@@ -2237,8 +2238,8 @@ function admValorOrdem(u, campo) {
   switch (campo) {
     case "login": return u.username;
     case "nome": return admNomeUsuario(u) || "";
-    case "portal": return u.ativo ? "Ativo" : "Inativo";
-    case "odoo": return ({interno:"Odoo: todos os apps",portal:"Só Team Service",sem:"Sem acesso",semvinc:"Sem vínculo"})[odooSituacao(u)] || "";
+    case "matricula": return String(odooLinhas[u.id]?.funcionario?.matricula ?? "").trim();
+    case "odoo": return String(odooLinhas[u.id]?.funcionario?.id ?? "").trim();
     case "paginas": return (u.paginas || []).length;
     default: return "";
   }
@@ -2246,7 +2247,7 @@ function admValorOrdem(u, campo) {
 function admComparar(a, b) {
   const {campo, sentido} = admOrdem;
   const x = admValorOrdem(a, campo), y = admValorOrdem(b, campo);
-  if (campo === "nome" && (!x || !y) && x !== y) return x ? -1 : 1;
+  if (["nome","matricula","odoo"].includes(campo) && (!x || !y) && x !== y) return x ? -1 : 1;
   const ordem = typeof x === "number" ? x - y : admColacao.compare(x, y);
   return ordem ? ordem * sentido : admColacao.compare(a.username, b.username);
 }
@@ -2289,14 +2290,13 @@ function admDesenhar() {
     const matricula = l.funcionario?.matricula;
     const tr = document.createElement("tr");
     tr.innerHTML = `
+      <td>${matricula ? esc(matricula) : '<span class="odoo-sub">—</span>'}</td>
+      <td>${odooCelHtml(u)}</td>
+      <td>${nome ? esc(nome) : '<span class="odoo-sub">—</span>'}</td>
       <td>
         <strong>${esc(u.username)}</strong>
         ${u.is_admin ? '<span class="tag-admin">ADMIN</span>' : ''}
-        ${matricula ? '<div class="adm-nome">Mat. ' + esc(matricula) + '</div>' : ''}
-      </td>
-      <td>${nome ? esc(nome) : '<span class="odoo-sub">—</span>'}</td>
-      <td>
-        <div class="toggle-wrap">
+        <div class="toggle-wrap adm-login-status">
           <label class="toggle">
             <input type="checkbox" ${u.ativo ? "checked" : ""} ${disabledAttr} aria-label="Ativar ou desativar acesso ao Portal BI">
             <span class="toggle-slider"></span>
@@ -2304,7 +2304,6 @@ function admDesenhar() {
           <span class="toggle-label ${u.ativo ? 'ativo' : 'inativo'}">${u.ativo ? "Ativo" : "Inativo"}</span>
         </div>
       </td>
-      <td>${odooCelHtml(u)}</td>
       <td><div class="badge-pages">${pagesHtml}</div></td>
       <td>
         <button class="btn-edit">Editar</button>
@@ -2386,12 +2385,10 @@ async function odooCall(action, extra) {
   return d;
 }
 function odooCelHtml(u) {
-  const l = odooLinhas[u.id], sit = odooSituacao(u);
-  if (!l) return '<div class="odoo-cel"><span class="odoo-pill sem">—</span><button class="odoo-link" type="button">Vincular</button></div>';
-  if (!l.vinculado) return '<div class="odoo-cel"><span class="odoo-pill sem">Sem vínculo</span>' + (l.sugestao ? '<span class="odoo-sub">Sugestão: ' + esc(l.sugestao.name) + '</span>' : '') + '<button class="odoo-link" type="button">Vincular</button></div>';
-  const f = l.funcionario || {};
-  const pill = { interno: ['sim', 'Odoo · todos os apps'], portal: ['port', 'Só Team Service'], sem: ['nao', f.user_id ? 'Odoo desativado' : 'Sem acesso'] }[sit];
-  return '<div class="odoo-cel"><span class="odoo-pill ' + pill[0] + '">' + pill[1] + '</span><span class="odoo-sub">ID Odoo ' + esc(f.id || "?") + '</span><button class="odoo-link" type="button">Gerenciar</button></div>';
+  const l = odooLinhas[u.id], f = l?.funcionario, sit = odooSituacao(u);
+  if (!f?.id) return '<div class="odoo-cel"><span class="odoo-pill nao">Sem acesso</span>' + (l?.sugestao ? '<span class="odoo-sub">Sugestão: ' + esc(l.sugestao.name) + '</span>' : '') + '<button class="odoo-link" type="button">Vincular</button></div>';
+  const pill = { interno: ['sim', 'Odoo · todos os apps'], portal: ['port', 'Só Team Service'], sem: ['nao', f.user_id ? 'Odoo desativado' : 'Sem acesso'] }[sit] || ['nao', 'Sem acesso'];
+  return '<div class="odoo-cel"><strong>' + esc(f.id) + '</strong><span class="odoo-pill ' + pill[0] + '">' + pill[1] + '</span><button class="odoo-link" type="button">Gerenciar</button></div>';
 }
 function odooFechar() { const o = document.getElementById("odoo-modal"); if (o) o.remove(); }
 function odooAbrir(uid, username) {
