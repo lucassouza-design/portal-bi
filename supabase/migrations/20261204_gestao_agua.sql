@@ -130,3 +130,6 @@ comment on table public.gestao_agua_destinatarios is 'Usuários do portal que re
 comment on column public.gestao_agua_destinatarios.usuario_id is 'usuarios_portal.id.';
 comment on column public.gestao_agua_destinatarios.criado_em is 'Quando foi incluído.';
 insert into public.gestao_agua_destinatarios (usuario_id) values (2), (3) on conflict do nothing;
+
+-- 2026-12-04: avisos DESLIGADOS a pedido do Lucas (a decidir na implantação). Para religar, reagendar o cron:
+-- select cron.schedule('agua-pastilhas-avisar','0 11 * * *', $$select net.http_post(url:='https://igsoruvlyvydocdfatde.supabase.co/functions/v1/push-api', headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer '||(select decrypted_secret from vault.decrypted_secrets where name='service_role_key')), body:='{"action":"agua_pastilhas"}'::jsonb, timeout_milliseconds:=30000);$$);
