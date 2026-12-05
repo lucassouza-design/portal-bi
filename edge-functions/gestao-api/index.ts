@@ -262,7 +262,10 @@ Deno.serve(async (req) => {
         if(vr.error||rr.error||br.error) throw new Erro("Não foi possível carregar a frota.",500);
         const vs=vr.data??[], rs=rr.data??[], bs=br.data??[];
         if(!painel){
-          const livres=vs.filter(v=>![...rs,...bs].some(x=>x.veiculo_id===v.id && Date.parse(x.inicio)<Date.parse(fim)+v.intervalo_min*60000 && Date.parse(x.fim)>Date.parse(ini)-v.intervalo_min*60000));
+          const {data:con,error}=await supabase.from("gestao_veiculo_conferencias").select("veiculo_id").neq("status","liberado");
+          if(error) throw new Erro("Não foi possível confirmar a disponibilidade.",500);
+          const pendentes=new Set((con??[]).map(x=>x.veiculo_id));
+          const livres=vs.filter(v=>!pendentes.has(v.id)&&![...rs,...bs].some(x=>x.veiculo_id===v.id && Date.parse(x.inicio)<Date.parse(fim)+v.intervalo_min*60000 && Date.parse(x.fim)>Date.parse(ini)-v.intervalo_min*60000));
           return ok({veiculos:livres.map(({id,placa,modelo,tipo})=>({id,placa,modelo,tipo}))},H);
         }
         const ids=rs.map(x=>x.id);
@@ -272,21 +275,73 @@ Deno.serve(async (req) => {
           supabase.from("gestao_veiculo_registros").select("id,reserva_id,tipo,data,valor,descricao,nota_path").eq("cancelado",false).in("reserva_id",ids)
         ]) : [{data:[],error:null},{data:[],error:null},{data:[],error:null}];
         if(ck.error||rv.error||rg.error) throw new Erro("Não foi possível carregar os registros da frota.",500);
+        const gc=ids.length?await supabase.from("gestao_veiculo_conferencias").select("reserva_id,status,observacao,evidencia_path").in("reserva_id",ids):{data:[],error:null};
+        if(gc.error) throw new Erro("Não foi possível consultar o status da devolução.",500);
         const nomesReserva=gerenteFrota ? await nomes(rs.map(r=>r.pessoa_id)) : new Map();
         const atrasos=rs.filter(r=>r.fim<agora && ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="retirada") && !ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="devolucao"));
         return ok({gestor:gerenteFrota,agora,veiculos:vs,bloqueios:gerenteFrota?bs:[],andamento:motoristaFrota?[...bs.filter(x=>x.fim>agora).map(x=>({veiculo_id:x.veiculo_id,inicio:x.inicio,fim:x.fim,status:"Bloqueado"})),...rs.filter(r=>r.pessoa_id!==c.employeeId&&r.fim>=ini && (!ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="devolucao")||r.fim>=agora)).map(r=>({veiculo_id:r.veiculo_id,inicio:r.inicio,fim:r.fim,status:ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="devolucao")?"Devolvido":atrasos.some(x=>x.id===r.id)?"Devolução em atraso":ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="retirada")?"Em uso":r.fim<agora?"Sem retirada":"Reservado"}))]:[],reservas:rs.filter(r=>gerenteFrota||r.pessoa_id===c.employeeId).map(r=>{
           const retirada=ck.data?.find(x=>x.reserva_id===r.id&&x.tipo==="retirada");
           const devolucao=ck.data?.find(x=>x.reserva_id===r.id&&x.tipo==="devolucao");
+          const conf=gc.data?.find(x=>x.reserva_id===r.id);
+          const conferencia=conf?{status:conf.status,observacao:conf.observacao,tem_foto:gerenteFrota&&!!conf.evidencia_path}:null;
           const revisao=rv.data?.find(x=>x.reserva_id===r.id)?.observacao;
           const custos=(rg.data??[]).filter(x=>x.reserva_id===r.id).map(({nota_path,...x})=>({...x,tem_nota:!!nota_path}));
           const pendencias=[];
           if(retirada&&devolucao&&retirada.nivel!==devolucao.nivel) pendencias.push("Nível diferente na devolução");
           if(devolucao?.sujeira&&devolucao.sujeira!=="nao") pendencias.push("Limpeza");
           if(devolucao?.nova_avaria) pendencias.push("Nova avaria");
-          return {...r,nome:nomesReserva.get(r.pessoa_id),retirada,devolucao,revisao,custos,pendencias,
+          return {...r,nome:nomesReserva.get(r.pessoa_id),retirada,devolucao,revisao,custos,pendencias,conferencia,
             atrasada:atrasos.some(a=>a.id===r.id),
             atraso_anterior:!retirada && r.fim>agora && atrasos.some(a=>a.veiculo_id===r.veiculo_id&&rs.find(y=>y.veiculo_id===a.veiculo_id&&y.fim>agora&&y.inicio>=a.fim)?.id===r.id)};
         })},H);
+      }
+      case "frota_conferencias": {
+        frota();
+        const {data: rows,error}=await supabase.from("gestao_veiculo_conferencias").select("reserva_id,veiculo_id,devolucao_id,status,atualizado_em").neq("status","liberado").order("atualizado_em");
+        if(error) throw new Erro("Não foi possível consultar as conferências.",500);
+        if(!rows?.length) return ok({fila:[]},H);
+        const [cr,qr]=await Promise.all([
+          supabase.from("gestao_veiculo_checklists").select("id,km,nivel,sujeira,nova_avaria").in("id",rows.map(x=>x.devolucao_id)),
+          supabase.from("gestao_veiculo_reservas").select("id,pessoa_id,fim").in("id",rows.map(x=>x.reserva_id)),
+        ]);
+        if(cr.error||qr.error) throw new Erro("Não foi possível consultar as devoluções.",500);
+        return ok({fila:rows.map(({devolucao_id,...x})=>{
+          const own=qr.data?.find(v=>v.id===x.reserva_id)?.pessoa_id===c.employeeId;
+          const vistoria=cr.data?.find(v=>v.id===devolucao_id);
+          return {...x,pode_conferir:!own,km:vistoria?.km,nivel:vistoria?.nivel,sujeira:vistoria?.sujeira,nova_avaria:vistoria?.nova_avaria};
+        })},H);
+      }
+      case "frota_conferir": {
+        frota();
+        const id=String(b.reserva_id??""), status=String(b.status??"");
+        if(!["liberado","aguardando_limpeza","pendencia"].includes(status)) throw new Erro("Escolha o resultado da conferência.");
+        const nota=orNull(b.observacao,400);
+        if(status==="liberado" && b.limpeza_confirmada!==true) throw new Erro("Confirme que o carro está limpo e pronto para sair.");
+        if(status==="pendencia" && !nota) throw new Erro("Descreva a pendência.");
+        const [r,g]=await Promise.all([
+          supabase.from("gestao_veiculo_reservas").select("pessoa_id,veiculo_id").eq("id",id).maybeSingle(),
+          supabase.from("gestao_veiculo_conferencias").select("status,evidencia_path,atualizado_em").eq("reserva_id",id).maybeSingle(),
+        ]);
+        if(r.error||g.error||!r.data||!g.data) throw new Erro("Conferência não encontrada.",404);
+        if(r.data.pessoa_id===c.employeeId) throw new Erro("A conferência precisa ser feita por outra pessoa.",403);
+        if(g.data.status==="liberado") throw new Erro("Este veículo já foi liberado.",409);
+        const path=b.foto ? await guardarArquivo("conferencia/"+r.data.veiculo_id,b.foto,false,600000) : null;
+        const {data:alterada,error}=await supabase.from("gestao_veiculo_conferencias")
+          .update({status,observacao:nota,evidencia_path:path??g.data.evidencia_path,conferido_por:c.username,atualizado_em:new Date().toISOString()})
+          .eq("reserva_id",id).eq("status",g.data.status).eq("atualizado_em",g.data.atualizado_em).select("reserva_id").maybeSingle();
+        if(error||!alterada) {
+          if(path) await supabase.storage.from(BUCKET).remove([path]);
+          throw new Erro("A conferência mudou. Atualize e tente de novo.",409);
+        }
+        if(path&&g.data.evidencia_path) await supabase.storage.from(BUCKET).remove([g.data.evidencia_path]);
+        await audit("frota_conferir_devolucao","carro",id,{status,observacao:nota});
+        return ok({},H);
+      }
+      case "frota_conferencia_foto": {
+        frotaGestor();
+        const {data:g}=await supabase.from("gestao_veiculo_conferencias").select("evidencia_path").eq("reserva_id",String(b.reserva_id)).maybeSingle();
+        if(!g?.evidencia_path) throw new Erro("Sem foto.",404);
+        return ok({url:await urlAssinada(g.evidencia_path)},H);
       }
       case "frota_bloquear": {
         frota();frotaGestor();
@@ -516,7 +571,7 @@ Deno.serve(async (req) => {
           if(sujeira==="dentro"||sujeira==="ambos") extras.push("dentro");
           if(sujeira==="fora"||sujeira==="ambos") extras.push("fora");
           if(b.nova_avaria===true) extras.push("avaria");
-          vinculo={reserva_id:b.reserva_id,nivel,sujeira,nova_avaria:b.nova_avaria===true};
+          vinculo={reserva_id:b.reserva_id,nivel,sujeira,nova_avaria:b.nova_avaria===true,conferencia_obrigatoria:tipo==="devolucao"};
         }
         const f = b.fotos ?? {};
         const lados = ["frente", "traseira", "esquerda", "direita", "painel", ...extras];
@@ -526,7 +581,7 @@ Deno.serve(async (req) => {
           const row: Record<string, unknown> = { veiculo_id: v.id, pessoa_id: pessoa, tipo, km, obs: orNull(b.obs, 400), criado_por: c.username, ...vinculo };
           for (const l of lados) { const pth = await guardarArquivo(`checklist/${v.id}`, f[l], false, 600_000); subidos.push(pth); row["foto_" + l + "_path"] = pth; }
           const { data: n, error } = await supabase.from("gestao_veiculo_checklists").insert(row).select("id").single();
-          if (error) throw new Erro(error.message, 500);
+          if (error) throw new Erro(error.message, ["23P01","23505"].includes(error.code) ? 409 : 500);
           if (km > (v.km_atual ?? 0)) await supabase.from("gestao_veiculos").update({ km_atual: km }).eq("id", v.id);
           await audit("checklist_carro", "carro", n.id, { tipo, km });
         } catch (e) { if (subidos.length) await supabase.storage.from(BUCKET).remove(subidos); throw e; }

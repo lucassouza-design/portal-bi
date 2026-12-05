@@ -15,3 +15,6 @@ Portal Web: Gestão → Veículos (piloto). App: Serviços → Veículos. A API 
 2. Publicar gestao-api preservando a verificação de sessão própria já configurada.
 3. Com um colaborador de teste e um gestor autorizados, testar em veículo fictício antes de publicar ao grupo.
 4. Publicar o portal e o app.
+
+## Liberação depois da devolução
+Quem utilizou o carro registra a entrega normalmente, com as fotos da vistoria. A nova devolução abre a fila para conferência de Lucas ou Ricardo; quem usou não confirma a própria entrega. Se a pessoa declarou sujeira, entra direto em **Aguardando limpeza**. Na conferência, a pessoa responsável pode liberar após marcar que está limpo, manter aguardando limpeza ou sinalizar outra pendência. A foto dessa conferência é opcional; Ricardo continua sem acesso às fotos de terceiros, e Lucas pode consultar a evidência. Até liberação, o carro não entra na busca de disponíveis nem pode iniciar uma nova retirada. Não há migração retroativa de vistorias anteriores.
