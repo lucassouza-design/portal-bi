@@ -1,6 +1,6 @@
 # Controle de veículos
 
-Portal Web: Gestão → Controle de carros. App: Serviços → Veículos. O acesso usa a permissão existente gestao_carros. A gestão usa gestao_adm, sem alterar permissões ou contas existentes. O colaborador precisa estar vinculado a um cadastro de pessoa.
+Portal Web: Gestão → Veículos (piloto). App: Serviços → Veículos. A API restringe o piloto aos cadastros internos autorizados: um gestor de frota e um motorista já vinculado. O motorista vê seus próprios detalhes e a situação operacional dos demais veículos, sem nomes, fotos, comprovantes ou tratativas de terceiros. Não é necessário conceder Gestão ADM nem mudar permissões legadas.
 
 ## Operação
 - Disponibilidade por período (horário de Brasília). Reservas e bloqueios respeitam o intervalo configurável por veículo. O banco serializa conflitos por veículo. Bloquear um período ocupado retorna conflito, sem cancelar a reserva existente.

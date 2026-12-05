@@ -1141,6 +1141,7 @@ async function rhDetectar() {
     rhNome = d.nome || null;
     rhFoto = d.foto || null;
   } catch (e) { rhAreas = []; }
+  try { const a = await gCall("frota_acesso"); if (a.permitido) rhAreas = [...rhAreas, "gestao_frota_piloto"]; } catch (_) { /* o legado segue disponível */ }
   aplicarFoto(document.getElementById("user-avatar"), rhFoto);
 }
 const RH_ABAS = [
@@ -1153,6 +1154,7 @@ const RH_ABAS = [
   { key: "ausencias", label: "Folgas e férias", area: "rh_pessoas", modo: "rh", icone: "list" },
   { key: "adm", label: "Gestão ADM", area: "gestao_adm", modo: "gestao", icone: "chart" },
   { key: "viagens", label: "Viagens", area: "gestao_viagens", modo: "gestao", icone: "plane" },
+  { key: "frota_piloto", label: "Veículos (piloto)", area: "gestao_frota_piloto", modo: "gestao", icone: "car" },
   { key: "carros", label: "Controle de carros", area: "gestao_carros", modo: "gestao", icone: "car" },
   { key: "carregadores", label: "Carregadores", area: "gestao_carregadores", modo: "gestao", icone: "car" },
   { key: "agenda", label: "Agenda comercial", area: "gestao_agenda", modo: "gestao", icone: "cal" },
@@ -1457,11 +1459,7 @@ async function rhAbrirAba(key) {
   marcarAtivo("rh:" + key);
   const c = document.getElementById("rh-content");
   c.innerHTML = '<div class="rh-vazio">Carregando…</div>';
-  if (key === "carros" && window.PortalFrota) {
-    c.innerHTML = '<div id="frota-web"></div><details style="margin-top:16px"><summary>Cadastro, manutenção e histórico anterior</summary><div id="frota-web-legado"></div></details>';
-    const hist=c.querySelector("details"); hist.ontoggle=()=>{ if(hist.open&&!hist.dataset.loaded){hist.dataset.loaded="1";gestaoAbrir("carros",hist.querySelector("#frota-web-legado")).catch(e=>{hist.querySelector("#frota-web-legado").textContent=e.message;});} };
-    PortalFrota.mount(c.querySelector("#frota-web"),gCall); return;
-  }
+  if (key === "frota_piloto" && window.PortalFrota) { PortalFrota.mount(c,gCall); return; }
   if (a.modo === "gestao") { gestaoAbrir(key, c).catch(e => { c.innerHTML = '<div class="admin-card"><div class="rh-vazio">' + esc(e.message) + '</div></div>'; }); return; }
   if (!rhTipos.length) { try { rhTipos = (await rhCall("tipos")).tipos; } catch (e) {} }
   const fn = { meus: rhRenderMeus, dados: rhRenderDados, pessoas: rhRenderPessoas, docs: rhRenderDocs, consolidado: rhRenderConsolidado, artes: rhRenderArtes, ausencias: rhRenderAusencias }[key];
@@ -3345,8 +3343,8 @@ carregarSessao();
   document.addEventListener('visibilitychange',sync);if(reduced.addEventListener)reduced.addEventListener('change',sync);sync();
 })();
 </script>
-<script src="frota.js?v=1"></script>
-<script src="gestao.js?v=20261205-frota1"></script>
+<script src="frota.js?v=2"></script>
+<script src="gestao.js?v=20261202-v7"></script>
 <script src="tabelas.js?v=20261204-v4"></script>
 <script src="i18n.js?v=20261127-grade-massagem"></script>
 </body>

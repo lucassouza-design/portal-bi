@@ -52,9 +52,10 @@
     function draw(){
       const blocks=p.gestor?'<details><summary>Bloqueios e configuração da frota</summary>'+p.veiculos.map(v=>'<article><strong>'+h(v.modelo)+" · "+h(v.placa)+'</strong><span>Intervalo: '+h(v.intervalo_min||0)+' min</span><div class="fv-row">'+btn("Bloquear período","bloq",v.id)+btn("Intervalo e avarias conhecidas","config",v.id)+'</div></article>').join("")+
         p.bloqueios.filter(x=>Date.parse(x.fim)>=Date.parse(p.agora)).map(x=>'<article>'+h(view(x.veiculo_id)?.placa)+' · '+h(dt(x.inicio))+' a '+h(dt(x.fim))+' · '+h(x.motivo)+btn("Liberar período","lib",x.id)+'</article>').join("")+'</details>':"";
+      const andamento=(p.andamento??[]).length?'<details open><summary>Acompanhamento da frota</summary>'+p.andamento.map(x=>'<article><strong>'+h(view(x.veiculo_id)?.modelo)+' · '+h(view(x.veiculo_id)?.placa)+'</strong><p>'+h(x.status)+' · '+h(dt(x.inicio))+' a '+h(dt(x.fim))+'</p></article>').join("")+'</details>':"";
       const alertas=p.reservas.filter(r=>r.atrasada||r.atraso_anterior);
       const totais=p.gestor?'<details><summary>Custos e quilômetros por veículo (últimos 90 dias)</summary>'+p.veiculos.map(v=>{const rs=p.reservas.filter(r=>r.veiculo_id===v.id&&Date.parse(r.fim)<=Date.now());const km=rs.reduce((s,r)=>s+(r.retirada&&r.devolucao?r.devolucao.km-r.retirada.km:0),0);const total=rs.flatMap(r=>r.custos).reduce((s,c)=>s+Number(c.valor||0),0);return '<p>'+h(v.modelo)+' · '+h(v.placa)+' · '+h(km)+' km · '+h(money(total))+'</p>';}).join("")+'</details>':"";
-      root.innerHTML='<section class="fv"><h2>Veículos</h2><div class="fv-row">'+btn("Buscar carros para reservar","buscar")+btn("Atualizar","reload")+'</div><div class="fv-form"></div><p role="status" aria-live="polite"></p>'+blocks+
+      root.innerHTML='<section class="fv"><h2>Veículos</h2><div class="fv-row">'+btn("Buscar carros para reservar","buscar")+btn("Atualizar","reload")+'</div><div class="fv-form"></div><p role="status" aria-live="polite"></p>'+(alertas.length?'<p class="fv-warn">'+h(alertas.length)+' aviso(s) de atraso. Veja os detalhes abaixo.</p>':"")+blocks+totais+andamento+
         '<h3>'+(p.gestor?"Reservas da frota":"Minhas reservas")+'</h3>'+
         '<div class="fv-row"><label>Buscar <input data-frota-busca type="search" placeholder="Carro, placa ou status"></label><label>Ordem <select data-frota-ordem><option value="desc">Mais recentes</option><option value="asc">Mais antigas</option></select></label></div><div class="fv-list fv"></div></section>';
       const list=()=>{const q=root.querySelector("[data-frota-busca]").value.trim().toLocaleLowerCase(),asc=root.querySelector("[data-frota-ordem]").value==="asc"; const rows=p.reservas.filter(r=>[view(r.veiculo_id)?.placa,view(r.veiculo_id)?.modelo,r.nome,status(r)].join(" ").toLocaleLowerCase().includes(q)).sort((a,b)=>(asc?1:-1)*a.inicio.localeCompare(b.inicio));root.querySelector(".fv-list").innerHTML=rows.length?rows.map(card).join(""):"<p>Nenhuma reserva encontrada.</p>";};
@@ -71,7 +72,7 @@
         if(a==="buscar")return set(form("buscar",times(busca),"Consultar disponibilidade"));
         if(a==="foto"||a==="nota"){
           const w=window.open("","_blank");
-          try{const [cid,lado]=id.split("|");const r=await call(a==="foto"?"carro_checklist_foto_url":"carro_nota_url",{id:cid,lado});if(w)w.location=r.url;else location.assign(r.url);}catch(err){if(w)w.close();throw err;}return;
+          try{const [cid,lado]=id.split("|");const r=await call(a==="foto"?"carro_checklist_foto_url":"carro_nota_url",{id:cid,lado,frota:true});if(w)w.location=r.url;else location.assign(r.url);}catch(err){if(w)w.close();throw err;}return;
         }
         if(a==="cancel"||a==="lib"){if(confirm(a==="cancel"?"Cancelar esta reserva?":"Liberar o período bloqueado?")){await call(a==="cancel"?"frota_cancelar":"frota_liberar",{id});await load();info("Atualizado.");}return;}
         editId=id;
