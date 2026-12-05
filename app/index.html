@@ -120,6 +120,7 @@ h2.hd{font-size:20px;font-weight:700;margin:14px 0 2px;letter-spacing:-.01em}
 <section id="frame" hidden><div class="top"><button type="button" id="fclose" aria-label="Voltar"><svg width="18" height="18" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><span id="ftitle"></span></div><iframe id="fif" title="" allow="fullscreen"></iframe></section>
 
 <script src="../massagem-avisos.js"></script>
+<script src="../frota.js?v=1"></script>
 <script>
 "use strict";
 const BASE = "https://igsoruvlyvydocdfatde.supabase.co/functions/v1/";
@@ -282,10 +283,10 @@ function route() {
   const h = (location.hash || "#inicio").slice(1);
   if (h.startsWith("dash-")) { openDash(h.slice(5)); return; }
   $("#frame").hidden = true;
-  cur = ["inicio", "avisos", "servicos", "massagem", "perfil", "docs"].includes(h) ? h : "inicio";
+  cur = ["inicio", "avisos", "servicos", "massagem", "perfil", "docs", "frota"].includes(h) ? h : "inicio";
   const hello = cur === "inicio"; $("#hello").hidden = !hello;
   paintShell();
-  ({ inicio: vInicio, avisos: vAvisos, servicos: vServicos, massagem: vMassagem, perfil: vPerfil, docs: vDocs })[cur]();
+  ({ inicio: vInicio, avisos: vAvisos, servicos: vServicos, massagem: vMassagem, perfil: vPerfil, docs: vDocs, frota: vFrota })[cur]();
   $("#view").scrollTop = 0;
 }
 const go = k => { if (location.hash === "#" + k) route(); else location.hash = "#" + k; };
@@ -323,6 +324,15 @@ async function vAvisos() {
   v.innerHTML = '<h2 class="hd">' + t("avisos") + '</h2>' + (av.some(x => x.novo) ? '<button class="btn o" id="lerTudo" style="margin-top:8px">' + t("lerTudo") + '</button>' : '') + (av.length ? av.map(avItem).join("") : '<div class="card mut">' + t("nenhumAviso") + '</div>') + '<button class="item" data-go="docs"><span class="ic">' + svg("doc") + '</span><span><b>' + t("docs") + '</b></span></button>';
   const b = $("#lerTudo"); if (b) b.onclick = () => { marcarLido(av.map(chave)); vAvisos(); };
 }
+async function frotaCall(action,extra={}) {
+  const {r,j}=await api("gestao-api",{action,...extra});
+  if(!r.ok||!j.ok)throw new Error(j.error||"Não foi possível acessar Veículos."); return j;
+}
+function vFrota(){
+  $("#view").innerHTML='<button class="btn o" data-go="servicos">Voltar para Serviços</button><div id="frota-app"></div>';
+  if(window.PortalFrota)PortalFrota.mount($("#frota-app"),frotaCall);
+  else $("#frota-app").textContent="Atualize o aplicativo para abrir Veículos.";
+}
 function vServicos() {
   let h = '<h2 class="hd">' + t("svTit") + '</h2><div class="mut">' + t("svSub") + '</div>';
   h += '<button class="item" data-go="massagem"><span class="ic">' + svg("heart") + '</span><span><b>' + t("massagem") + '</b><span class="m">' + t("massagemSub") + '</span></span><span class="pill">' + t("aberto") + '</span></button>';
@@ -330,6 +340,10 @@ function vServicos() {
   if (pages.length) { h += '<div class="k" style="margin:18px 2px 0">' + t("dash") + '</div>'; h += pages.slice().sort((a, b) => a.label.localeCompare(b.label, "pt-BR", { sensitivity: "base" })).map(p => '<button class="item" data-dash="' + esc(p.key) + '"><span class="ic">' + svg("chart") + '</span><span><b>' + esc(p.label) + '</b><span class="m">' + t("dashSub") + '</span></span></button>').join(""); }
   h += '<div class="item" style="border-style:dashed;background:transparent;cursor:default"><span class="ic" style="background:transparent;color:var(--mut)">' + svg("plus") + '</span><span><b style="color:var(--mut)">' + t("novosSv") + '</b><span class="m">' + t("novosSvSub") + '</span></span></div>';
   $("#view").innerHTML = h;
+  const session=tok;
+  frotaCall("frota_acesso").then(r=>{if(r.permitido && tok===session && cur==="servicos" && !$("#view [data-go=frota]")){
+    const novo=document.createElement("button");novo.type="button";novo.className="item";novo.dataset.go="frota";novo.innerHTML='<span class="ic">🚙</span><span><b>Veículos</b><span class="m">Reservas e vistorias</span></span>';$("#view").insertBefore(novo,$("#view").children[2]);
+  }}).catch(()=>{});
 }
 function openDash(key) {
   const pg = pages.find(p => p.key === key); if (!pg) { location.hash = "#servicos"; return; }

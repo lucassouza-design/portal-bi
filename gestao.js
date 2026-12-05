@@ -277,7 +277,7 @@ function gViagemCancelar(id) { gAcao("viagens", () => gCall("viagem_cancelar", {
 // ───────────── Carros ─────────────
 let gCarros = null;
 const G_TIPO_CARRO = { combustao: "Combustão", eletrico: "Elétrico", hibrido: "Híbrido" };
-const G_TIPO_REG = { manutencao: "Manutenção", carregamento: "Carregamento", combustivel: "Combustível" };
+const G_TIPO_REG = { pedagio: "Pedágio", manutencao: "Manutenção", carregamento: "Carregamento", combustivel: "Combustível" };
 const G_LADOS = [["frente", "Frente"], ["traseira", "Traseira"], ["esquerda", "Lateral esquerda"], ["direita", "Lateral direita"], ["painel", "Painel central"]];
 function gManut(v, hoje) {
   const d = v.proxima_manutencao_data ? gDiasEntre(hoje, v.proxima_manutencao_data) : null;
@@ -307,7 +307,7 @@ async function gRenderCarros(c) {
       + '<div class="adm-nome">' + (v.renavam ? 'Renavam ' + esc(v.renavam) + ' · ' : '') + (v.km_atual != null ? v.km_atual.toLocaleString("pt-BR") + ' km' : 'km não informado') + '</div>'
       + '<div class="adm-nome">' + (v.responsavel ? 'Usuário alocado: ' + esc(v.responsavel) : 'Sem usuário alocado') + '</div><div>' + status(v) + '</div>'
       + '<div>' + gPill(m.cls, m.t) + (prox ? '<div class="adm-nome">Próxima: ' + prox + '</div>' : "") + '</div>'
-      + '<div class="g-card-b">' + gBtn("Reservar", "gCarroReservar('" + v.id + "')") + gBtn("Checklist de retirada", "gCarroChecklist('" + v.id + "')") + gBtn("Lançar nota", "gCarroRegistro('" + v.id + "')")
+      + '<div class="g-card-b">' + "" + gBtn("Lançar nota", "gCarroRegistro('" + v.id + "')")
       + (v.tem_crlv ? gBtn("Ver CRLV", "gCarroCrlv('" + v.id + "')") : "") + (b.gestor ? gBtn("Alocar", "gCarroAlocar('" + v.id + "')") + gBtn("Editar", "gCarroForm('" + v.id + "')") : "") + '</div></div>';
   }).join("");
   const nomeCarro = id => { const v = r.veiculos.find(x => x.id === id); return v ? v.placa : "—"; };
@@ -324,8 +324,8 @@ async function gRenderCarros(c) {
     const lin = veic.map(v => '<div class="gv-r">' + esc(v.modelo) + '<small>' + esc(v.placa) + '</small></div>' + dias.map(d => {
       const rs = r.reservas.filter(x => gDiaLocal(x.inicio) <= d && gDiaLocal(x.fim) >= d && x.veiculo_id === v.id);
       const man = v.proxima_manutencao_data === d ? '<span class="gv-chip bad">Manutenção prevista</span>' : "";
-      return '<div onclick="gCarroReservar(\'' + v.id + '\')" style="cursor:pointer">' + rs.map(x => '<span class="gv-chip brand" title="' + esc(x.motivo || "") + '"><b>' + esc(x.nome) + '</b> ' + gHora(x.inicio) + '–' + gHora(x.fim) + '</span>').join("") + man + '</div>'; }).join("")).join("");
-    return '<div class="admin-card">' + cab + gChipFiltro("carros") + '<div class="table-scroll"><div class="gv-tl" style="grid-template-columns:170px repeat(7,minmax(110px,1fr))"><div class="gv-h">Carro</div>' + dias.map(d => '<div class="gv-h' + (d === r.hoje ? ' hoje' : '') + '">' + ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][gDiaSem(d)] + " " + gDM(d) + '</div>').join("") + lin + '</div></div><p class="g-nota">Clique num espaço para reservar o carro. Os lançamentos e checklists ficam na visão de cartões.</p></div>'
+      return '<div>' + rs.map(x => '<span class="gv-chip brand" title="' + esc(x.motivo || "") + '"><b>' + esc(x.nome) + '</b> ' + gHora(x.inicio) + '–' + gHora(x.fim) + '</span>').join("") + man + '</div>'; }).join("")).join("");
+    return '<div class="admin-card">' + cab + gChipFiltro("carros") + '<div class="table-scroll"><div class="gv-tl" style="grid-template-columns:170px repeat(7,minmax(110px,1fr))"><div class="gv-h">Carro</div>' + dias.map(d => '<div class="gv-h' + (d === r.hoje ? ' hoje' : '') + '">' + ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][gDiaSem(d)] + " " + gDM(d) + '</div>').join("") + lin + '</div></div><p class="g-nota">Use o painel de Veículos acima para reservar e fazer vistorias.</p></div>'
       + '<div class="admin-card">' + gCabeca("Próximas reservas") + gTab(["Carro", "Quem", "Retirada", "Devolução", "Motivo", ""], linR, "Nenhuma reserva futura.") + '</div>';
   };
   const corpoLista = () => {
@@ -335,7 +335,7 @@ async function gRenderCarros(c) {
     const itens = veic.map(v => '<button type="button" class="gv-li' + (v.id === sel.id ? " on" : "") + '" onclick="gCarroSel=\'' + v.id + '\';gRedraw.carros()"><b>' + esc(v.modelo) + '</b><small>' + esc(v.placa) + ' · ' + (v.km_atual != null ? v.km_atual.toLocaleString("pt-BR") + " km" : "km n/d") + '</small>' + gPill(gManut(v, r.hoje).cls, gManut(v, r.hoje).t) + '</button>').join("");
     return '<div class="admin-card">' + cab + '</div><div class="gv-split"><div class="gv-lista">' + itens + '</div><div class="admin-card"><div style="padding:14px"><h3 style="margin:0 0 4px">' + esc(sel.modelo) + ' · ' + esc(sel.placa) + '</h3><div class="adm-nome">' + esc(G_TIPO_CARRO[sel.tipo]) + (sel.responsavel ? ' · alocado a ' + esc(sel.responsavel) : '') + '</div>'
       + '<div class="rhx-kpis g-k2" style="margin:12px 0">' + gKpi(sel.km_atual != null ? sel.km_atual.toLocaleString("pt-BR") : "—", "Km atual") + gKpi(sel.proxima_manutencao_data ? gDM(sel.proxima_manutencao_data) : "—", "Próx. manutenção" + (m.kr != null ? " · " + (m.kr < 0 ? "passou " + (-m.kr) : "faltam " + m.kr) + " km" : "")) + gKpi(rs.length, "Reservas futuras") + '</div>'
-      + '<div class="g-card-b">' + gBtn("Reservar", "gCarroReservar('" + sel.id + "')") + gBtn("Checklist de retirada", "gCarroChecklist('" + sel.id + "')") + gBtn("Lançar nota", "gCarroRegistro('" + sel.id + "')") + (b.gestor ? gBtn("Editar", "gCarroForm('" + sel.id + "')") : "") + '</div>'
+      + '<div class="g-card-b">' + "" + gBtn("Lançar nota", "gCarroRegistro('" + sel.id + "')") + (b.gestor ? gBtn("Editar", "gCarroForm('" + sel.id + "')") : "") + '</div>'
       + '<h4 class="g-h" style="margin-top:14px">Últimos lançamentos</h4>' + gTab(["Data", "Tipo", "Valor", "Quem"], regs.map(x => '<tr><td>' + gDia(x.data) + '</td><td>' + G_TIPO_REG[x.tipo] + '</td><td>' + gMoney(x.valor) + '</td><td>' + esc(x.nome || "—") + '</td></tr>'), "Nenhum lançamento.")
       + '<h4 class="g-h" style="margin-top:14px">Próximas reservas</h4>' + gTab(["Quem", "Retirada", "Devolução"], rs.map(x => '<tr><td>' + esc(x.nome) + '</td><td>' + gDH(x.inicio) + '</td><td>' + gDH(x.fim) + '</td></tr>'), "Nenhuma reserva futura.") + '</div></div></div>';
   };

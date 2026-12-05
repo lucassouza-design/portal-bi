@@ -1,0 +1,17 @@
+# Controle de veículos
+
+Portal Web: Gestão → Controle de carros. App: Serviços → Veículos. O acesso usa a permissão existente gestao_carros. A gestão usa gestao_adm, sem alterar permissões ou contas existentes. O colaborador precisa estar vinculado a um cadastro de pessoa.
+
+## Operação
+- Disponibilidade por período (horário de Brasília). Reservas e bloqueios respeitam o intervalo configurável por veículo. O banco serializa conflitos por veículo. Bloquear um período ocupado retorna conflito, sem cancelar a reserva existente.
+- Retirada e devolução vinculadas à reserva, com cinco fotos obrigatórias, km, marcador e opções de limpeza e nova avaria. Fotos adicionais são exigidas para as ocorrências indicadas.
+- Avisos de atraso aparecem no módulo para o gestor e o próximo motorista, sem e-mail ou push. A retirada seguinte fica impedida enquanto a anterior estiver aberta.
+- A página compara km e marcador, exibe ocorrências e registra tratativas. Comprovantes podem ser vinculados à reserva e entram no histórico de custos.
+- O histórico antigo fica separado; não há exclusão ou conversão de registros antigos. Os campos de vínculo novos aceitam nulo para compatibilidade.
+- Recuperação: reverter a versão web/app e a versão de gestao-api. Preservar a migração e os dados registrados.
+
+## Ordem sugerida de publicação
+1. Aplicar a migração do Supabase.
+2. Publicar gestao-api preservando a verificação de sessão própria já configurada.
+3. Com um colaborador de teste e um gestor autorizados, testar em veículo fictício antes de publicar ao grupo.
+4. Publicar o portal e o app.

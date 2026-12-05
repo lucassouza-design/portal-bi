@@ -1,0 +1,122 @@
+/* Fluxo de Veículos compartilhado pelo Portal Web e pelo app. */
+(() => {
+  const h = x => String(x ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const dt = x => new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}).format(new Date(x));
+  const money = x => Number(x).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+  const nomes = {frente:"Frente",traseira:"Traseira",esquerda:"Lateral esquerda",direita:"Lateral direita",painel:"Painel (km e marcador)",dentro:"Sujeira interna",fora:"Sujeira externa",avaria:"Nova avaria"};
+  const nivel = ["Vazio","¼","½","¾","Cheio"];
+  const tipos={pedagio:"Pedágio",combustivel:"Combustível",carregamento:"Carregamento",manutencao:"Manutenção"};
+  const btn = (label,a,id="") => '<button type="button" data-f="'+h(a)+'" data-id="'+h(id)+'">'+h(label)+'</button>';
+  const field=(label,input)=>'<label><span>'+h(label)+'</span>'+input+'</label>';
+  const inp=(name,type,attrs="")=>'<input type="'+type+'" name="'+name+'" '+attrs+'>';
+  const opt=(v,l)=>'<option value="'+h(v)+'">'+h(l)+'</option>';
+  const sel=(n,opts)=>'<select required name="'+n+'">'+opts+'</select>';
+  const place=opt("","Selecione");
+  const asIso=x=>new Date(x+"-03:00").toISOString();
+  const brToday=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date());
+  const pic=(n,required=true)=>field(nomes[n],inp(n,"file",'accept="image/*" capture="environment" '+(required?"required":"")));
+  const css=".fv{display:grid;gap:12px;color:inherit}.fv article,.fv form,.fv details{display:grid;gap:10px;padding:14px;border:1px solid #8191a04a;border-radius:14px}.fv h2,.fv h3,.fv p{margin:0}.fv label{display:grid;gap:4px;font-size:.93em}.fv input,.fv select,.fv textarea,.fv button{min-height:44px;padding:7px 10px;border:1px solid #8191a066;border-radius:8px;font:inherit;max-width:100%;color:inherit;background:transparent}.fv select option{color:#172234;background:#fff}.fv button{cursor:pointer;text-align:center}.fv button:disabled{opacity:.55}.fv .fv-row{display:flex;gap:8px;flex-wrap:wrap}.fv .fv-warn{border-inline-start:4px solid #df9221;padding-inline-start:8px}.fv [hidden]{display:none!important}.fv summary{cursor:pointer}.fv [role=status]{min-height:1.25em}";
+  function foto(file) {
+    return new Promise((res,rej)=>{
+      const im=new Image(),url=URL.createObjectURL(file);
+      im.onerror=()=>{URL.revokeObjectURL(url);rej(Error("Use uma foto JPG, PNG ou WebP."));};
+      im.onload=()=>{URL.revokeObjectURL(url);try{
+        const ratio=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement("canvas");
+        c.width=Math.max(1,Math.round(im.width*ratio)); c.height=Math.max(1,Math.round(im.height*ratio));
+        const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(im,0,0,c.width,c.height);
+        for(const q of [.85,.7,.55,.4]) {const s=c.toDataURL("image/jpeg",q).split(",")[1];if(s && s.length*3/4<500000){res(s);return;}}
+        rej(Error("A foto excedeu o limite. Tire outra foto."));
+      }catch(e){rej(e);}}; im.src=url;
+    });
+  }
+  async function mount(root,call) {
+    let p, editId, stage, busca;
+    if(!document.getElementById("frota-estilo")){const s=document.createElement("style");s.id="frota-estilo";s.textContent=css;document.head.append(s);}
+    const status=r=>r.devolucao?(r.pendencias.length&&!r.revisao?"Com pendência":r.revisao?"Pendência tratada":"Devolvido em ordem"):r.atrasada?"Devolução em atraso":r.retirada?"Em uso":"Reservado";
+    const view=(x)=>p.veiculos.find(v=>v.id===x);
+    const get=(id)=>p.reservas.find(r=>r.id===id);
+    const set=(html)=>{const m=root.querySelector(".fv-form");m.innerHTML=html;m.scrollIntoView({block:"nearest",behavior:"smooth"});};
+    const form=(a,body,title)=>'<form data-act="'+a+'"><h3>'+h(title)+'</h3>'+body+'<div class="fv-row"><button type="submit">Confirmar</button>'+btn("Voltar","close")+'</div></form>';
+    const times=(values={})=>field("Retirada (horário de Brasília)",inp("inicio","datetime-local",'required value="'+h(values.inicio||brToday()+"T08:00")+'"'))+field("Devolução (horário de Brasília)",inp("fim","datetime-local",'required value="'+h(values.fim||brToday()+"T18:00")+'"'));
+    const photoBtns=(c)=>c ? [...Object.keys(nomes).slice(0,5),...(c.sujeira==="ambos"?["dentro","fora"]:["dentro","fora"].includes(c.sujeira)?[c.sujeira]:[]),...(c.nova_avaria?["avaria"]:[])].map(k=>btn(nomes[k],"foto",c.id+"|"+k)).join(""):"";
+    function card(r){
+      const v=view(r.veiculo_id), a=r.retirada,b=r.devolucao, delta=a&&b?b.km-a.km:null;
+      const vist=(k,x)=>x?'<div><strong>'+k+':</strong> '+h(x.km)+' km · '+h(nivel[x.nivel]??"—")+' · '+h(x.sujeira==="nao"?"Limpo":x.sujeira==="ambos"?"Sujeira interna e externa":"Sujeira: "+x.sujeira)+(x.obs?'<p>'+h(x.obs)+'</p>':'')+'<div class="fv-row">'+photoBtns(x)+'</div></div>':"";
+      return '<article><h3>'+h(v?.modelo)+" · "+h(v?.placa)+'</h3><p><strong>'+h(status(r))+'</strong> · '+h(dt(r.inicio))+' a '+h(dt(r.fim))+(r.nome?' · '+h(r.nome):"")+'</p>'+
+        (r.atraso_anterior?'<p class="fv-warn">A reserva anterior está com a devolução atrasada. Fale com o gestor antes de retirar.</p>':"")+
+        (r.motivo?'<p>'+h(r.motivo)+'</p>':"")+vist("Retirada",a)+vist("Devolução",b)+(delta!==null?'<p>Distância: '+h(delta)+' km · marcador '+h(nivel[a.nivel])+' → '+h(nivel[b.nivel])+'</p>':"")+
+        (r.pendencias.length?'<p class="fv-warn">'+h(r.pendencias.join(" · "))+'</p>':"")+(r.revisao?'<p>Tratativa: '+h(r.revisao)+'</p>':"")+
+        (r.custos.length?'<p><strong>Custos: '+h(money(r.custos.reduce((s,x)=>s+Number(x.valor||0),0)))+'</strong></p>'+r.custos.map(x=>'<p>'+h(tipos[x.tipo]??x.tipo)+' · '+h(money(x.valor))+(x.descricao?' · '+h(x.descricao):'')+(x.tem_nota?" "+btn("Ver comprovante","nota",x.id):"")+'</p>').join(""):"")+
+        '<div class="fv-row">'+(!b?btn(a?"Registrar devolução":"Registrar retirada","vist",r.id):"")+(!a?btn("Cancelar reserva","cancel",r.id):"")+btn("Lançar custo","custo",r.id)+(p.gestor&&r.pendencias.length&&!r.revisao?btn("Resolver pendência","revisar",r.id):"")+'</div></article>';
+    }
+    function draw(){
+      const blocks=p.gestor?'<details><summary>Bloqueios e configuração da frota</summary>'+p.veiculos.map(v=>'<article><strong>'+h(v.modelo)+" · "+h(v.placa)+'</strong><span>Intervalo: '+h(v.intervalo_min||0)+' min</span><div class="fv-row">'+btn("Bloquear período","bloq",v.id)+btn("Intervalo e avarias conhecidas","config",v.id)+'</div></article>').join("")+
+        p.bloqueios.filter(x=>Date.parse(x.fim)>=Date.parse(p.agora)).map(x=>'<article>'+h(view(x.veiculo_id)?.placa)+' · '+h(dt(x.inicio))+' a '+h(dt(x.fim))+' · '+h(x.motivo)+btn("Liberar período","lib",x.id)+'</article>').join("")+'</details>':"";
+      const alertas=p.reservas.filter(r=>r.atrasada||r.atraso_anterior);
+      const totais=p.gestor?'<details><summary>Custos e quilômetros por veículo (últimos 90 dias)</summary>'+p.veiculos.map(v=>{const rs=p.reservas.filter(r=>r.veiculo_id===v.id&&Date.parse(r.fim)<=Date.now());const km=rs.reduce((s,r)=>s+(r.retirada&&r.devolucao?r.devolucao.km-r.retirada.km:0),0);const total=rs.flatMap(r=>r.custos).reduce((s,c)=>s+Number(c.valor||0),0);return '<p>'+h(v.modelo)+' · '+h(v.placa)+' · '+h(km)+' km · '+h(money(total))+'</p>';}).join("")+'</details>':"";
+      root.innerHTML='<section class="fv"><h2>Veículos</h2><div class="fv-row">'+btn("Buscar carros para reservar","buscar")+btn("Atualizar","reload")+'</div><div class="fv-form"></div><p role="status" aria-live="polite"></p>'+blocks+
+        '<h3>'+(p.gestor?"Reservas da frota":"Minhas reservas")+'</h3>'+
+        '<div class="fv-row"><label>Buscar <input data-frota-busca type="search" placeholder="Carro, placa ou status"></label><label>Ordem <select data-frota-ordem><option value="desc">Mais recentes</option><option value="asc">Mais antigas</option></select></label></div><div class="fv-list fv"></div></section>';
+      const list=()=>{const q=root.querySelector("[data-frota-busca]").value.trim().toLocaleLowerCase(),asc=root.querySelector("[data-frota-ordem]").value==="asc"; const rows=p.reservas.filter(r=>[view(r.veiculo_id)?.placa,view(r.veiculo_id)?.modelo,r.nome,status(r)].join(" ").toLocaleLowerCase().includes(q)).sort((a,b)=>(asc?1:-1)*a.inicio.localeCompare(b.inicio));root.querySelector(".fv-list").innerHTML=rows.length?rows.map(card).join(""):"<p>Nenhuma reserva encontrada.</p>";};
+      root.querySelector("[data-frota-busca]").oninput=list;root.querySelector("[data-frota-ordem]").onchange=list;list();
+    }
+    const info=(msg)=>{const el=root.querySelector("[role=status]");if(el)el.textContent=msg;};
+    const load=async()=>{p=await call("frota_painel",{});draw();};
+    root.onclick=async e=>{
+      const el=e.target.closest("[data-f]"); if(!el)return;
+      const a=el.dataset.f,id=el.dataset.id;
+      try{
+        if(a==="reload")return await load();
+        if(a==="close")return set("");
+        if(a==="buscar")return set(form("buscar",times(busca),"Consultar disponibilidade"));
+        if(a==="foto"||a==="nota"){
+          const w=window.open("","_blank");
+          try{const [cid,lado]=id.split("|");const r=await call(a==="foto"?"carro_checklist_foto_url":"carro_nota_url",{id:cid,lado});if(w)w.location=r.url;else location.assign(r.url);}catch(err){if(w)w.close();throw err;}return;
+        }
+        if(a==="cancel"||a==="lib"){if(confirm(a==="cancel"?"Cancelar esta reserva?":"Liberar o período bloqueado?")){await call(a==="cancel"?"frota_cancelar":"frota_liberar",{id});await load();info("Atualizado.");}return;}
+        editId=id;
+        if(a==="config"){
+          const av=await call("frota_avarias",{veiculo_id:id});
+          return set(form(a,field("Intervalo de limpeza (min)",inp("intervalo_min","number",'required min="0" max="180" value="'+h(view(id)?.intervalo_min||0)+'"'))+field("Avarias já conhecidas",'<textarea name="obs" maxlength="400">'+h(av.observacao)+'</textarea>'),"Configurar veículo"));
+        }
+        if(a==="bloq")return set(form(a,times()+field("Motivo",inp("motivo","text",'required maxlength="200"')),"Bloquear período"));
+        if(a==="revisar")return set(form(a,field("Como foi resolvido?",'<textarea name="observacao" required maxlength="400"></textarea>'),"Tratar pendência"));
+        const r=get(id),v=view(r.veiculo_id),tipo=v?.tipo==="eletrico"?"Carga da bateria":"Nível de combustível";
+        if(a==="custo")return set(form(a,field("Tipo",sel("tipo",Object.entries(tipos).filter(([k])=>k!=="manutencao"&&!(k==="combustivel"&&v?.tipo==="eletrico")&&!(k==="carregamento"&&v?.tipo==="combustao")).map(([k,x])=>opt(k,x)).join("")))+field("Valor (R$)",inp("valor","number",'required min="0.01" step="0.01"'))+field("Data",inp("data","date",'required value="'+h(brToday())+'"'))+field("Descrição",inp("descricao","text",'maxlength="200"'))+field("Comprovante (foto)",inp("comprovante","file",'accept="image/*"')),"Lançar custo da reserva"));
+        if(a==="vist"){
+          const av=await call("frota_avarias",{veiculo_id:r.veiculo_id});stage=r.retirada?"devolucao":"retirada";
+          set(form(a,'<p>Avarias já conhecidas: '+h(av.observacao||"nenhuma anotada pelo gestor.")+'</p>'+field("Quilometragem",inp("km","number",'required min="'+h(r.retirada?.km??0)+'" max="2000000" inputmode="numeric"'))+
+            field(tipo,sel("nivel",place+nivel.map((x,i)=>opt(i,x)).join("")))+field("O carro está muito sujo?",sel("sujeira",place+opt("nao","Não")+opt("dentro","Sim, dentro")+opt("fora","Sim, fora")+opt("ambos","Sim, dentro e fora")))+
+            field("Encontrou avaria nova?",sel("avaria",place+opt("0","Não")+opt("1","Sim")))+Object.keys(nomes).slice(0,5).map(k=>pic(k)).join("")+
+            ["dentro","fora","avaria"].map(k=>'<div data-f-extra="'+k+'" hidden>'+pic(k,false)+'</div>').join("")+field("Observações",'<textarea name="obs" maxlength="400"></textarea>'),stage==="retirada"?"Vistoria de retirada":"Vistoria de devolução"));
+          const f=root.querySelector("form"); f.onchange=()=>{for(const [k,on] of [["dentro",["dentro","ambos"].includes(f.elements.sujeira.value)],["fora",["fora","ambos"].includes(f.elements.sujeira.value)],["avaria",f.elements.avaria.value==="1"]]){const x=f.querySelector('[data-f-extra="'+k+'"]');x.hidden=!on;x.querySelector("input").required=on;}};
+        }
+      }catch(err){info(err.message);}
+    };
+    root.onsubmit=async e=>{
+      const f=e.target,a=f.dataset.act;if(!a)return;e.preventDefault();const d=Object.fromEntries(new FormData(f));const submit=f.querySelector("[type=submit]");submit.disabled=true;info("");
+      try{
+        if(a==="buscar"||a==="bloq"){busca={inicio:d.inicio,fim:d.fim};d.inicio=asIso(d.inicio);d.fim=asIso(d.fim);if(d.fim<=d.inicio)throw Error("A devolução precisa ser depois da retirada.");}
+        if(a==="buscar"){
+          const r=await call("frota_disponibilidade",d);
+          if(!r.veiculos.length){info("Nenhum carro disponível nesse horário.");return;}
+          return set(form("reservar",'<p>'+h(dt(d.inicio))+' a '+h(dt(d.fim))+'</p>'+field("Carro disponível",sel("veiculo_id",r.veiculos.map(v=>opt(v.id,v.modelo+" · "+v.placa)).join("")))+field("Motivo",inp("motivo","text",'maxlength="200"')),"Confirmar reserva"));
+        }
+        if(a==="reservar")await call("carro_reservar",{...d,inicio:asIso(busca.inicio),fim:asIso(busca.fim),frota:true});
+        if(a==="bloq")await call("frota_bloquear",{...d,veiculo_id:editId});
+        if(a==="config")await call("frota_configurar",{...d,veiculo_id:editId});
+        if(a==="revisar")await call("frota_revisar",{...d,reserva_id:editId});
+        if(a==="custo"){const r=get(editId);await call("carro_registro_criar",{veiculo_id:r.veiculo_id,pessoa_id:r.pessoa_id,reserva_id:r.id,tipo:d.tipo,valor:d.valor,data:d.data,descricao:d.descricao,nota_b64:d.comprovante?.size?await foto(d.comprovante):null});}
+        if(a==="vist"){
+          const r=get(editId),fotos={};
+          for(const k of Object.keys(nomes)){const el=f.querySelector('input[name="'+k+'"]');if(el?.required)fotos[k]=await foto(el.files[0]);}
+          await call("carro_checklist_criar",{veiculo_id:r.veiculo_id,pessoa_id:r.pessoa_id,reserva_id:r.id,tipo:stage,km:d.km,nivel:d.nivel,sujeira:d.sujeira,nova_avaria:d.avaria==="1",obs:d.obs,fotos});
+        }
+        await load();info("Alteração registrada.");
+      }catch(err){info(err.message);}finally{submit.disabled=false;}
+    };
+    root.innerHTML='<p role="status">Carregando Veículos…</p>';
+    try{await load();}catch(e){info(e.message);}
+  }
+  window.PortalFrota={mount};
+})();

@@ -238,6 +238,99 @@ Deno.serve(async (req) => {
       }
 
       // ── carros ──
+      case "frota_acesso": return ok({ permitido: c.areas.has("gestao_carros") && (!!c.employeeId || gestor) },H);
+      case "frota_disponibilidade":
+      case "frota_painel": {
+        area("gestao_carros");
+        if (!gestor && !c.employeeId) throw new Erro("Vincule seu cadastro de colaborador para usar Veículos.",403);
+        const agora=new Date().toISOString();
+        const painel=b.action==="frota_painel";
+        const ini=painel ? new Date(Date.now()-90*86400000).toISOString() : instante(b.inicio,"Retirada");
+        const fim=painel ? new Date(Date.now()+180*86400000).toISOString() : instante(b.fim,"Devolução");
+        if (fim<=ini) throw new Erro("A devolução deve ser depois da retirada.");
+        const [vr,rr,br]=await Promise.all([
+          supabase.from("gestao_veiculos").select("id,placa,modelo,tipo,intervalo_min,km_atual").eq("ativo",true).order("modelo"),
+          supabase.from("gestao_veiculo_reservas").select("id,veiculo_id,pessoa_id,inicio,fim,motivo").eq("cancelada",false).lt("inicio",new Date(Date.parse(fim)+10800000).toISOString()).gt("fim",new Date(Date.parse(ini)-10800000).toISOString()).order("inicio"),
+          supabase.from("gestao_veiculo_bloqueios").select("id,veiculo_id,inicio,fim,motivo").eq("cancelado",false).lt("inicio",new Date(Date.parse(fim)+10800000).toISOString()).gt("fim",new Date(Date.parse(ini)-10800000).toISOString()).order("inicio")
+        ]);
+        if(vr.error||rr.error||br.error) throw new Erro("Não foi possível carregar a frota.",500);
+        const vs=vr.data??[], rs=rr.data??[], bs=br.data??[];
+        if(!painel){
+          const livres=vs.filter(v=>![...rs,...bs].some(x=>x.veiculo_id===v.id && Date.parse(x.inicio)<Date.parse(fim)+v.intervalo_min*60000 && Date.parse(x.fim)>Date.parse(ini)-v.intervalo_min*60000));
+          return ok({veiculos:livres.map(({id,placa,modelo,tipo})=>({id,placa,modelo,tipo}))},H);
+        }
+        const ids=rs.map(x=>x.id);
+        const [ck,rv,rg]=ids.length ? await Promise.all([
+          supabase.from("gestao_veiculo_checklists").select("id,reserva_id,tipo,km,nivel,sujeira,nova_avaria,obs").in("reserva_id",ids),
+          supabase.from("gestao_veiculo_revisoes").select("reserva_id,observacao").in("reserva_id",ids),
+          supabase.from("gestao_veiculo_registros").select("id,reserva_id,tipo,data,valor,descricao,nota_path").eq("cancelado",false).in("reserva_id",ids)
+        ]) : [{data:[],error:null},{data:[],error:null},{data:[],error:null}];
+        if(ck.error||rv.error||rg.error) throw new Erro("Não foi possível carregar os registros da frota.",500);
+        const nomesReserva=gestor ? await nomes(rs.map(r=>r.pessoa_id)) : new Map();
+        const atrasos=rs.filter(r=>r.fim<agora && ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="retirada") && !ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="devolucao"));
+        return ok({gestor,agora,veiculos:vs,bloqueios:gestor?bs:[],reservas:rs.filter(r=>gestor||r.pessoa_id===c.employeeId).map(r=>{
+          const retirada=ck.data?.find(x=>x.reserva_id===r.id&&x.tipo==="retirada");
+          const devolucao=ck.data?.find(x=>x.reserva_id===r.id&&x.tipo==="devolucao");
+          const revisao=rv.data?.find(x=>x.reserva_id===r.id)?.observacao;
+          const custos=(rg.data??[]).filter(x=>x.reserva_id===r.id).map(({nota_path,...x})=>({...x,tem_nota:!!nota_path}));
+          const pendencias=[];
+          if(retirada&&devolucao&&retirada.nivel!==devolucao.nivel) pendencias.push("Nível diferente na devolução");
+          if(devolucao?.sujeira&&devolucao.sujeira!=="nao") pendencias.push("Limpeza");
+          if(devolucao?.nova_avaria) pendencias.push("Nova avaria");
+          return {...r,nome:nomesReserva.get(r.pessoa_id),retirada,devolucao,revisao,custos,pendencias,
+            atrasada:atrasos.some(a=>a.id===r.id),
+            atraso_anterior:!retirada && r.fim>agora && atrasos.some(a=>a.veiculo_id===r.veiculo_id&&rs.find(y=>y.veiculo_id===a.veiculo_id&&y.fim>agora&&y.inicio>=a.fim)?.id===r.id)};
+        })},H);
+      }
+      case "frota_bloquear": {
+        area("gestao_carros");soGestor();
+        const inicio=instante(b.inicio,"Início"),fim=instante(b.fim,"Fim");
+        if(fim<=inicio||!String(b.motivo??"").trim()) throw new Erro("Informe o período e o motivo.");
+        const {error}=await supabase.from("gestao_veiculo_bloqueios").insert({veiculo_id:b.veiculo_id,inicio,fim,motivo:String(b.motivo).trim().slice(0,200),criado_por:c.username});
+        if(error) throw new Erro(error.code==="23P01"?error.message:"Não foi possível bloquear o veículo.",409);
+        return ok({},H);
+      }
+      case "frota_cancelar": {
+        area("gestao_carros");
+        const id=String(b.id);
+        const {data:ck,error:ce}=await supabase.from("gestao_veiculo_checklists").select("id").eq("reserva_id",id).eq("tipo","retirada").maybeSingle();
+        if(ce||ck) throw new Erro("Não é possível cancelar após a retirada.",409);
+        let q=supabase.from("gestao_veiculo_reservas").update({cancelada:true}).eq("id",id).eq("cancelada",false);
+        if(!gestor) q=q.eq("pessoa_id",c.employeeId??-1);
+        const {data,error}=await q.select("id").maybeSingle();
+        if(error||!data) throw new Erro("Não foi possível cancelar esta reserva.",409);
+        await audit("frota_cancelar","carro",id);return ok({},H);
+      }
+      case "frota_liberar": {
+        area("gestao_carros");soGestor();
+        const {error}=await supabase.from("gestao_veiculo_bloqueios").update({cancelado:true}).eq("id",String(b.id));
+        if(error) throw new Erro("Não foi possível liberar o veículo.",500);
+        return ok({},H);
+      }
+      case "frota_configurar": {
+        area("gestao_carros");soGestor();
+        const intervalo_min=inteiro(b.intervalo_min,"Intervalo");
+        if(intervalo_min<0||intervalo_min>180) throw new Erro("Use um intervalo entre 0 e 180 minutos.");
+        const {error}=await supabase.from("gestao_veiculos").update({intervalo_min,avarias_conhecidas:orNull(b.obs,400)}).eq("id",String(b.veiculo_id));
+        if(error) throw new Erro("Não foi possível salvar a configuração.",500);
+        return ok({},H);
+      }
+      case "frota_avarias": {
+        area("gestao_carros");
+        const {data:v,error}=await supabase.from("gestao_veiculos").select("avarias_conhecidas").eq("id",String(b.veiculo_id)).eq("ativo",true).maybeSingle();
+        if(error||!v) throw new Erro("Veículo indisponível.",404);
+        return ok({observacao:v.avarias_conhecidas},H);
+      }
+      case "frota_revisar": {
+        area("gestao_carros");soGestor();
+        const observacao=String(b.observacao??"").trim().slice(0,400);
+        if(!observacao) throw new Erro("Informe a tratativa.");
+        const {data:v}=await supabase.from("gestao_veiculo_checklists").select("id").eq("reserva_id",String(b.reserva_id)).eq("tipo","devolucao").maybeSingle();
+        if(!v) throw new Erro("A devolução ainda não foi registrada.",409);
+        const {error}=await supabase.from("gestao_veiculo_revisoes").upsert({reserva_id:b.reserva_id,observacao,gestor:c.username,resolvido_em:new Date().toISOString()});
+        if(error) throw new Erro("Não foi possível salvar a tratativa.",500);
+        await audit("frota_revisar","carro",String(b.reserva_id));return ok({},H);
+      }
       case "carro_listar": {
         area("gestao_carros");
         const de = new Date(Date.now() - 2 * 86400_000).toISOString();
@@ -310,12 +403,13 @@ Deno.serve(async (req) => {
         await pessoaExiste(pessoa);
         const ini = instante(b.inicio, "Início"), fim = instante(b.fim, "Fim");
         if (fim <= ini) throw new Erro("O fim precisa ser depois do início.");
+        if (b.frota && Date.parse(ini) < Date.now()-60000) throw new Erro("Escolha um horário de retirada futuro.");
         const { data: v } = await supabase.from("gestao_veiculos").select("id").eq("id", String(b.veiculo_id)).eq("ativo", true).maybeSingle();
         if (!v) throw new Erro("Carro não encontrado.", 404);
         const { data: choque } = await supabase.from("gestao_veiculo_reservas").select("id").eq("veiculo_id", v.id).eq("cancelada", false).lt("inicio", fim).gt("fim", ini).limit(1);
         if (choque && choque.length) throw new Erro("Este carro já está reservado nesse período.", 409);
         const { data: n, error } = await supabase.from("gestao_veiculo_reservas").insert({ veiculo_id: v.id, pessoa_id: pessoa, inicio: ini, fim, motivo: orNull(b.motivo), criado_por: c.username }).select("id").single();
-        if (error) throw new Erro(error.message, 500);
+        if (error) throw new Erro(error.message, error.code === "23P01" ? 409 : 500);
         await audit("reservar_carro", "carro", n.id);
         return ok({}, H);
       }
@@ -332,16 +426,22 @@ Deno.serve(async (req) => {
         const { data: v } = await supabase.from("gestao_veiculos").select("id, tipo, km_atual").eq("id", String(b.veiculo_id)).eq("ativo", true).maybeSingle();
         if (!v) throw new Erro("Carro não encontrado.", 404);
         const tipo = String(b.tipo);
-        if (!["manutencao", "carregamento", "combustivel"].includes(tipo)) throw new Erro("Tipo inválido.");
+        if (!["manutencao", "carregamento", "combustivel", "pedagio"].includes(tipo)) throw new Erro("Tipo inválido.");
         if (tipo === "carregamento" && v.tipo === "combustao") throw new Erro("Este carro é a combustão; use combustível.");
         if (tipo === "combustivel" && v.tipo === "eletrico") throw new Erro("Este carro é elétrico; use carregamento.");
         const pessoa = gestor && b.pessoa_id ? inteiro(b.pessoa_id, "Pessoa") : c.employeeId;
         if (pessoa) await pessoaExiste(pessoa);
+        if (b.reserva_id) {
+          area("gestao_carros");
+          const {data:r}=await supabase.from("gestao_veiculo_reservas").select("veiculo_id,pessoa_id,cancelada").eq("id",String(b.reserva_id)).maybeSingle();
+          if(!r||r.cancelada||r.veiculo_id!==v.id||r.pessoa_id!==pessoa) throw new Erro("Reserva inválida para este custo.",403);
+        }
         const nota: string | null = b.nota_b64 ? await guardarArquivo(`notas/${v.id}`, b.nota_b64, false, 900_000) : null;
         const km = b.km === "" || b.km == null ? null : inteiro(b.km, "Km");
         const { data: n, error } = await supabase.from("gestao_veiculo_registros").insert({
           veiculo_id: v.id, pessoa_id: pessoa, tipo, data: data(b.data, true), valor: valor(b.valor), km,
           quantidade: valor(b.quantidade), descricao: orNull(b.descricao), nota_path: nota, criado_por: c.username,
+          reserva_id: b.reserva_id ? String(b.reserva_id) : null,
           carregador_id: tipo === "carregamento" && b.carregador_id ? String(b.carregador_id) : null,
         }).select("id").single();
         if (error) { if (nota) await supabase.storage.from(BUCKET).remove([nota]); throw new Erro(error.message, 500); }
@@ -380,12 +480,41 @@ Deno.serve(async (req) => {
         if (!pessoa) throw new Erro("Seu usuário não está ligado a um cadastro de pessoa.");
         const km = inteiro(b.km, "Km do painel"); if (km < 0 || km > 2_000_000) throw new Erro("Km inválido.");
         const tipo = b.tipo === "devolucao" ? "devolucao" : "retirada";
+        let vinculo: Record<string, unknown> = {};
+        const extras: string[] = [];
+        if (b.reserva_id) {
+          const {data:r}=await supabase.from("gestao_veiculo_reservas").select("pessoa_id,veiculo_id,inicio,fim,cancelada").eq("id",String(b.reserva_id)).maybeSingle();
+          if(!r||r.cancelada||r.pessoa_id!==pessoa||r.veiculo_id!==v.id) throw new Erro("Reserva inválida para esta vistoria.",403);
+          const {data:a,error}=await supabase.from("gestao_veiculo_checklists").select("tipo,km").eq("reserva_id",String(b.reserva_id));
+          if(error) throw new Erro("Não foi possível validar a vistoria.",500);
+          if(a?.some(x=>x.tipo===tipo)) throw new Erro("Vistoria já registrada.",409);
+          if(tipo==="retirada"&&Date.now()<Date.parse(r.inicio)-900000) throw new Erro("A retirada abre 15 minutos antes do horário.");
+          if(tipo==="retirada"&&Date.now()>=Date.parse(r.fim)) throw new Erro("O período desta reserva terminou.");
+          if(tipo==="retirada"){
+            const {data:ant,error:ae}=await supabase.from("gestao_veiculo_reservas").select("id").eq("veiculo_id",v.id).eq("cancelada",false).lt("inicio",r.inicio);
+            if(ae) throw new Erro("Não foi possível verificar a devolução anterior.",500);
+            if(ant?.length){
+              const {data:va,error:ve}=await supabase.from("gestao_veiculo_checklists").select("reserva_id,tipo").in("reserva_id",ant.map(x=>x.id));
+              if(ve) throw new Erro("Não foi possível verificar a devolução anterior.",500);
+              if(va?.some(x=>x.tipo==="retirada"&&!va?.some(y=>y.reserva_id===x.reserva_id&&y.tipo==="devolucao"))) throw new Erro("O veículo ainda não foi devolvido. Fale com o gestor.",409);
+            }
+          }
+          if(tipo==="devolucao"&&!(a??[]).some(x=>x.tipo==="retirada"&&x.km<=km)) throw new Erro("Registre a retirada antes; o km de devolução não pode ser menor.");
+          const nivel=inteiro(b.nivel,"Nível");
+          if(b.nivel===""||b.nivel==null||nivel<0||nivel>4) throw new Erro("Informe o nível do marcador.");
+          const sujeira=String(b.sujeira??"");
+          if(!["nao","dentro","fora","ambos"].includes(sujeira)) throw new Erro("Informe a condição de limpeza.");
+          if(sujeira==="dentro"||sujeira==="ambos") extras.push("dentro");
+          if(sujeira==="fora"||sujeira==="ambos") extras.push("fora");
+          if(b.nova_avaria===true) extras.push("avaria");
+          vinculo={reserva_id:b.reserva_id,nivel,sujeira,nova_avaria:b.nova_avaria===true};
+        }
         const f = b.fotos ?? {};
-        const lados = ["frente", "traseira", "esquerda", "direita", "painel"];
-        for (const l of lados) if (!f[l]) throw new Erro("Faltou a foto: " + ({ frente: "frente", traseira: "traseira", esquerda: "lateral esquerda", direita: "lateral direita", painel: "painel central" } as any)[l] + ".");
+        const lados = ["frente", "traseira", "esquerda", "direita", "painel", ...extras];
+        for (const l of lados) if (!f[l]) throw new Erro("Faltou a foto: " + (({ frente: "frente", traseira: "traseira", esquerda: "lateral esquerda", direita: "lateral direita", painel: "painel central" } as any)[l] ?? l) + ".");
         const subidos: string[] = [];
         try {
-          const row: Record<string, unknown> = { veiculo_id: v.id, pessoa_id: pessoa, tipo, km, obs: orNull(b.obs, 400), criado_por: c.username };
+          const row: Record<string, unknown> = { veiculo_id: v.id, pessoa_id: pessoa, tipo, km, obs: orNull(b.obs, 400), criado_por: c.username, ...vinculo };
           for (const l of lados) { const pth = await guardarArquivo(`checklist/${v.id}`, f[l], false, 600_000); subidos.push(pth); row["foto_" + l + "_path"] = pth; }
           const { data: n, error } = await supabase.from("gestao_veiculo_checklists").insert(row).select("id").single();
           if (error) throw new Erro(error.message, 500);
@@ -397,7 +526,7 @@ Deno.serve(async (req) => {
       case "carro_checklist_foto_url": {
         area("gestao_carros");
         const lado = String(b.lado);
-        if (!["frente", "traseira", "esquerda", "direita", "painel"].includes(lado)) throw new Erro("Foto inválida.");
+        if (!["frente", "traseira", "esquerda", "direita", "painel", "dentro", "fora", "avaria"].includes(lado)) throw new Erro("Foto inválida.");
         let q = supabase.from("gestao_veiculo_checklists").select("pessoa_id, foto_" + lado + "_path").eq("id", String(b.id));
         if (!gestor) q = q.eq("pessoa_id", c.employeeId ?? -1);
         const { data: r } = await q.maybeSingle();
