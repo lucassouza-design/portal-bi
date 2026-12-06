@@ -152,6 +152,40 @@ async function urlAssinada(path: string): Promise<string> {
 }
 const diasEntre = (a: string, b: string) => Math.round((new Date(b + "T00:00:00Z").getTime() - new Date(a + "T00:00:00Z").getTime()) / 86400000);
 
+const FROTA_ODOO_LIBERADO: boolean = false; // Envio exige aprovação e uma configuração separada.
+async function criarRascunhoFrota(reg: any): Promise<number | null> {
+  const origin = Deno.env.get("FROTA_ODOO_URL"), db = Deno.env.get("FROTA_ODOO_DB"), login = Deno.env.get("FROTA_ODOO_USER"), key = Deno.env.get("FROTA_ODOO_KEY");
+  const product = Number(Deno.env.get("FROTA_ODOO_PRODUCT_ID")), currency=Number(Deno.env.get("FROTA_ODOO_BRL_ID"));
+  if (!origin || !db || !login || !key || !Number.isInteger(product) || product<=0 || !Number.isInteger(currency) || currency<=0) return null;
+  const url=new URL("/jsonrpc",origin);
+  if (url.protocol!=="https:") throw new Error("Odoo precisa de HTTPS");
+  const rpc=async(service:string,method:string,args:unknown[])=>{
+    const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(10000),
+      body:JSON.stringify({jsonrpc:"2.0",method:"call",params:{service,method,args},id:1})});
+    const result=await res.json();
+    if(!res.ok||result.error) throw new Error("Operação no Odoo não concluída.");
+    return result.result;
+  };
+  const uid=await rpc("common","authenticate",[db,login,key,{}]);
+  if(!uid) throw new Error("Não foi possível autenticar a integração.");
+  const call=(model:string,method:string,args:unknown[],kw:object={})=>rpc("object","execute_kw",[db,uid,key,model,method,args,kw]);
+  const identificador="Abastecimento Portal "+reg.abastecimento_ref;
+  const arquivo="Abastecimento-"+reg.abastecimento_ref+".jpg";
+  const ids=await call("hr.expense","search",[[["name","=",identificador],["employee_id","=",reg.pessoa_id]]],{limit:2});
+  if(!Array.isArray(ids)||ids.length>1) throw new Error("Referência de despesa ambígua.");
+  const {data:recibo,error}=await supabase.storage.from(BUCKET).download(reg.nota_path);
+  if(error||!recibo) throw new Error("Comprovante não localizado.");
+  const bytes=new Uint8Array(await recibo.arrayBuffer());
+  let binary=""; for(let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  const id=ids[0]||await call("hr.expense","create",[{name:identificador,employee_id:reg.pessoa_id,product_id:product,currency_id:currency,
+    payment_mode:"own_account",date:reg.data,total_amount_currency:Number(reg.valor),
+    description:"Reserva: "+reg.reserva_id+" | Posto: "+(reg.posto??"—")+" | Litros: "+reg.quantidade}]);
+  if(!Number.isInteger(id)||id<=0) throw new Error("Despesa não confirmada.");
+  const anexos=await call("ir.attachment","search",[[["res_model","=","hr.expense"],["res_id","=",id],["name","=",arquivo]]],{limit:1});
+  if(!anexos?.length) await call("ir.attachment","create",[{name:arquivo,res_model:"hr.expense",res_id:id,mimetype:"image/jpeg",datas:btoa(binary)}]);
+  return id;
+}
+
 Deno.serve(async (req) => {
   const H = cors(req);
   if (req.method === "OPTIONS") return new Response(null, { headers: H });
@@ -272,14 +306,14 @@ Deno.serve(async (req) => {
         const [ck,rv,rg]=ids.length ? await Promise.all([
           supabase.from("gestao_veiculo_checklists").select("id,reserva_id,tipo,km,nivel,sujeira,nova_avaria,obs").in("reserva_id",ids),
           supabase.from("gestao_veiculo_revisoes").select("reserva_id,observacao").in("reserva_id",ids),
-          supabase.from("gestao_veiculo_registros").select("id,reserva_id,tipo,data,valor,descricao,nota_path").eq("cancelado",false).in("reserva_id",ids)
+          supabase.from("gestao_veiculo_registros").select("id,reserva_id,tipo,data,valor,descricao,nota_path,pago_por,posto,quantidade,odoo_situacao").eq("cancelado",false).in("reserva_id",ids)
         ]) : [{data:[],error:null},{data:[],error:null},{data:[],error:null}];
         if(ck.error||rv.error||rg.error) throw new Erro("Não foi possível carregar os registros da frota.",500);
         const gc=ids.length?await supabase.from("gestao_veiculo_conferencias").select("reserva_id,status,observacao,evidencia_path").in("reserva_id",ids):{data:[],error:null};
         if(gc.error) throw new Erro("Não foi possível consultar o status da devolução.",500);
         const nomesReserva=gerenteFrota ? await nomes(rs.map(r=>r.pessoa_id)) : new Map();
         const atrasos=rs.filter(r=>r.fim<agora && ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="retirada") && !ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="devolucao"));
-        return ok({gestor:gerenteFrota,agora,veiculos:vs,bloqueios:gerenteFrota?bs:[],andamento:motoristaFrota?[...bs.filter(x=>x.fim>agora).map(x=>({veiculo_id:x.veiculo_id,inicio:x.inicio,fim:x.fim,status:"Bloqueado"})),...rs.filter(r=>r.pessoa_id!==c.employeeId&&r.fim>=ini && (!ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="devolucao")||r.fim>=agora)).map(r=>({veiculo_id:r.veiculo_id,inicio:r.inicio,fim:r.fim,status:ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="devolucao")?"Devolvido":atrasos.some(x=>x.id===r.id)?"Devolução em atraso":ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="retirada")?"Em uso":r.fim<agora?"Sem retirada":"Reservado"}))]:[],reservas:rs.filter(r=>gerenteFrota||r.pessoa_id===c.employeeId).map(r=>{
+        return ok({gestor:gerenteFrota,odoo_ativo:FROTA_ODOO_LIBERADO,agora,veiculos:vs,bloqueios:gerenteFrota?bs:[],andamento:motoristaFrota?[...bs.filter(x=>x.fim>agora).map(x=>({veiculo_id:x.veiculo_id,inicio:x.inicio,fim:x.fim,status:"Bloqueado"})),...rs.filter(r=>r.pessoa_id!==c.employeeId&&r.fim>=ini && (!ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="devolucao")||r.fim>=agora)).map(r=>({veiculo_id:r.veiculo_id,inicio:r.inicio,fim:r.fim,status:ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="devolucao")?"Devolvido":atrasos.some(x=>x.id===r.id)?"Devolução em atraso":ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="retirada")?"Em uso":r.fim<agora?"Sem retirada":"Reservado"}))]:[],reservas:rs.filter(r=>gerenteFrota||r.pessoa_id===c.employeeId).map(r=>{
           const retirada=ck.data?.find(x=>x.reserva_id===r.id&&x.tipo==="retirada");
           const devolucao=ck.data?.find(x=>x.reserva_id===r.id&&x.tipo==="devolucao");
           const conf=gc.data?.find(x=>x.reserva_id===r.id);
@@ -294,6 +328,74 @@ Deno.serve(async (req) => {
             atrasada:atrasos.some(a=>a.id===r.id),
             atraso_anterior:!retirada && r.fim>agora && atrasos.some(a=>a.veiculo_id===r.veiculo_id&&rs.find(y=>y.veiculo_id===a.veiculo_id&&y.fim>agora&&y.inicio>=a.fim)?.id===r.id)};
         })},H);
+      }
+      case "frota_historico": {
+        frota();
+        const limite=new Date(Date.now()-366*86400000).toISOString();
+        const {data:rs,error}=await supabase.from("gestao_veiculo_reservas").select("id,veiculo_id,pessoa_id,inicio,fim,cancelada").gte("fim",limite).lte("inicio",new Date().toISOString()).order("inicio",{ascending:false}).limit(400);
+        if(error)throw new Erro("Não foi possível carregar o histórico.",500);
+        if(!rs?.length)return ok({historico:[]},H);
+        const ids=rs.map(x=>x.id);
+        const [ck,cf,ve,qg,ns]=await Promise.all([
+          supabase.from("gestao_veiculo_checklists").select("id,reserva_id,tipo,km,nivel,sujeira,nova_avaria,obs").in("reserva_id",ids),
+          supabase.from("gestao_veiculo_conferencias").select("reserva_id,status,observacao").in("reserva_id",ids),
+          supabase.from("gestao_veiculos").select("id,placa,modelo").in("id",[...new Set(rs.map(x=>x.veiculo_id))]),
+          supabase.from("gestao_veiculo_registros").select("reserva_id,data,quantidade,valor,pago_por,posto").eq("cancelado",false).eq("tipo","combustivel").in("reserva_id",ids),
+          nomes(rs.map(x=>x.pessoa_id)),
+        ]);
+        if(ck.error||cf.error||ve.error||qg.error)throw new Erro("Não foi possível carregar as ocorrências.",500);
+        return ok({historico:rs.map(r=>({inicio:r.inicio,fim:r.fim,cancelada:r.cancelada,veiculo:ve.data?.find(x=>x.id===r.veiculo_id),
+          motorista:ns.get(r.pessoa_id)??"Sem nome",vistorias:(ck.data??[]).filter(x=>x.reserva_id===r.id),
+          conferencia:cf.data?.find(x=>x.reserva_id===r.id),abastecimentos:(qg.data??[]).filter(x=>x.reserva_id===r.id)}))},H);
+      }
+      case "frota_combustivel_registrar": {
+        frota();
+        const ref=String(b.ref??""), reserva=String(b.reserva_id??""), pagador=String(b.pago_por??"");
+        if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(ref))throw new Erro("Abra o formulário de novo para registrar.");
+        if(!["proprio_bolso","cartao_corporativo"].includes(pagador))throw new Erro("Informe quem pagou.");
+        const amount=valor(b.valor),litros=Math.round(Number(String(b.litros??'').replace(',','.'))*1000)/1000,dia=data(b.data,true);
+        if(amount==null||amount<=0||amount>10000||!Number.isFinite(litros)||litros<=0||litros>1000||!b.comprovante)throw new Erro("Informe valor, litros e comprovante.");
+        if(!dia||dia>hojeBR())throw new Erro("Informe uma data de abastecimento válida.");
+        const {data:r,error:re}=await supabase.from("gestao_veiculo_reservas").select("id,veiculo_id,pessoa_id,inicio,fim").eq("id",reserva).eq("cancelada",false).maybeSingle();
+        if(re||!r||(!gerenteFrota&&r.pessoa_id!==c.employeeId))throw new Erro("Reserva não disponível para lançamento.",403);
+        const {data:v}=await supabase.from("gestao_veiculos").select("tipo").eq("id",r.veiculo_id).maybeSingle();
+        if(!v||v.tipo==="eletrico")throw new Erro("Esta reserva não aceita abastecimento de combustível.");
+        const inicioBR=new Date(Date.parse(r.inicio)-10800000).toISOString().slice(0,10),fimBR=new Date(Date.parse(r.fim)-10800000).toISOString().slice(0,10);
+        if(dia<inicioBR||dia>fimBR)throw new Erro("O abastecimento precisa estar dentro do período da reserva.");
+        const lookup=()=>supabase.from("gestao_veiculo_registros").select("id").eq("abastecimento_ref",ref).eq("reserva_id",reserva).maybeSingle();
+        const registro=await lookup();if(registro.error)throw new Erro("Não foi possível validar o lançamento.",500);
+        if(registro.data)return ok({id:registro.data.id},H);
+        const comprovante=await guardarArquivo("notas/"+r.veiculo_id,b.comprovante,false,600000);
+        const {data:x,error}=await supabase.from("gestao_veiculo_registros").insert({reserva_id:r.id,veiculo_id:r.veiculo_id,pessoa_id:r.pessoa_id,
+          tipo:"combustivel",data:dia,valor:amount,quantidade:litros,descricao:orNull(b.descricao,200),posto:orNull(b.posto,100),nota_path:comprovante,
+          criado_por:c.username,abastecimento_ref:ref,pago_por:pagador,odoo_situacao:pagador==="proprio_bolso"?"pendente":"sem_reembolso"}).select("id").single();
+        if(error||!x){
+          await supabase.storage.from(BUCKET).remove([comprovante]);
+          if(error?.code==="23505"){const dup=await lookup();if(dup.data)return ok({id:dup.data.id},H);}
+          throw new Erro("Não foi possível registrar o abastecimento.",500);
+        }
+        await audit("frota_combustivel","carro",x.id,{pago_por:pagador});return ok({id:x.id},H);
+      }
+      case "frota_combustivel_enviar": {
+        frota();
+        if (!FROTA_ODOO_LIBERADO) return ok({situacao:"aguardando_ativacao"},H);
+        const id=String(b.id??"");
+        const {data:r,error}=await supabase.from("gestao_veiculo_registros").select("id,reserva_id,pessoa_id,valor,quantidade,data,posto,nota_path,pago_por,abastecimento_ref,odoo_situacao,odoo_tentativa_em,odoo_despesa_id").eq("id",id).eq("cancelado",false).maybeSingle();
+        if(error||!r?.abastecimento_ref||(!gerenteFrota&&r.pessoa_id!==c.employeeId))throw new Erro("Abastecimento não disponível.",403);
+        if(r.pago_por!=="proprio_bolso")return ok({situacao:"sem_reembolso"},H);
+        if(r.odoo_despesa_id)return ok({situacao:"rascunho"},H);
+        if(r.odoo_situacao==="enviando"&&Date.now()-Date.parse(r.odoo_tentativa_em)<300000)return ok({situacao:"enviando"},H);
+        const agora=new Date().toISOString();
+        let q=supabase.from("gestao_veiculo_registros").update({odoo_situacao:"enviando",odoo_tentativa_em:agora}).eq("id",id).eq("odoo_situacao",r.odoo_situacao);
+        if(r.odoo_tentativa_em)q=q.eq("odoo_tentativa_em",r.odoo_tentativa_em);
+        const claim=await q.select("id").maybeSingle();
+        if(claim.error||!claim.data)return ok({situacao:"enviando"},H);
+        let despesa:number|null=null;
+        try{despesa=await criarRascunhoFrota(r);}catch(e){await audit("frota_odoo_pendente","carro",id);}
+        const situacao=despesa?"rascunho":"pendente";
+        const final=await supabase.from("gestao_veiculo_registros").update({odoo_situacao:situacao,odoo_despesa_id:despesa}).eq("id",id).eq("odoo_tentativa_em",agora);
+        if(final.error)throw new Erro("Registro salvo; a sincronização será conferida na próxima tentativa.",500);
+        return ok({situacao},H);
       }
       case "frota_conferencias": {
         frota();
@@ -592,8 +694,9 @@ Deno.serve(async (req) => {
         const lado = String(b.lado);
         if (!["frente", "traseira", "esquerda", "direita", "painel", "dentro", "fora", "avaria"].includes(lado)) throw new Erro("Foto inválida.");
         let q = supabase.from("gestao_veiculo_checklists").select("pessoa_id,reserva_id, foto_" + lado + "_path").eq("id", String(b.id));
-        if (!(b.frota === true ? gerenteFrota : gestor)) q = q.eq("pessoa_id", c.employeeId ?? -1);
+        if (!(b.frota === true ? gerenteFrota || (motoristaFrota && b.historico===true) : gestor)) q = q.eq("pessoa_id", c.employeeId ?? -1);
         const { data: r } = await q.maybeSingle();
+        if (b.historico===true && !r?.reserva_id) throw new Erro("Vistoria ainda não vinculada à frota.",404);
         if (r?.reserva_id && !frotaAcesso) throw new Erro("Sem permissão.",403);
         const pth = (r as any)?.["foto_" + lado + "_path"];
         if (!pth) throw new Erro("Sem foto.", 404);
