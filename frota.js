@@ -73,7 +73,7 @@
         (r.motivo?'<p>'+h(r.motivo)+'</p>':"")+vist("Retirada",a)+vist("Devolução",b)+(delta!==null?'<p>Distância: '+h(delta)+' km · marcador '+h(nivel[a.nivel])+' → '+h(nivel[b.nivel])+'</p>':"")+
         (r.pendencias.length?'<p class="fv-warn">'+h(r.pendencias.join(" · "))+'</p>':"")+(r.conferencia?.observacao?'<p>Conferência: '+h(r.conferencia.observacao)+'</p>':"")+
         (r.conferencia?.tem_foto?'<div>'+btn("Ver foto da conferência","foto-conf",r.id)+'</div>':"")+(r.revisao?'<p>Tratativa: '+h(r.revisao)+'</p>':"")+
-        (r.custos.length?'<p><strong>Custos: '+h(money(r.custos.reduce((s,x)=>s+Number(x.valor||0),0)))+'</strong></p>'+r.custos.map(x=>'<p>'+h(tipos[x.tipo]??x.tipo)+' · '+h(money(x.valor))+(x.descricao?' · '+h(x.descricao):'')+(x.tem_nota?" "+btn("Ver comprovante","nota",x.id):"")+(x.pago_por?" · "+h(pago[x.pago_por])+" · "+h(odoo[x.odoo_situacao]):"")+(x.odoo_situacao==="pendente"?" "+btn("Tentar envio ao Odoo","enviar-odoo",x.id):"")+'</p>').join(""):"")+
+        (r.custos.length?'<p><strong>Custos: '+h(money(r.custos.reduce((s,x)=>s+Number(x.valor||0),0)))+'</strong></p>'+r.custos.map(x=>'<p>'+h(tipos[x.tipo]??x.tipo)+' · '+h(money(x.valor))+(x.descricao?' · '+h(x.descricao):'')+(x.tem_nota?" "+btn("Ver comprovante","nota",x.id):"")+(x.pago_por?" · "+h(pago[x.pago_por])+" · "+h(odoo[x.odoo_situacao]):"")+(p.odoo_ativo&&x.odoo_situacao==="pendente"?" "+btn("Tentar envio ao Odoo","enviar-odoo",x.id):"")+'</p>').join(""):"")+
         '<div class="fv-row">'+(!b?btn(a?"Registrar devolução":"Registrar retirada","vist",r.id):"")+(!a?btn("Cancelar reserva","cancel",r.id):"")+(v?.tipo&&v.tipo!=="eletrico"?btn("Registrar abastecimento","abastecer",r.id):"")+btn("Lançar outro custo","custo",r.id)+(p.gestor&&r.pendencias.length&&!r.revisao?btn("Resolver pendência","revisar",r.id):"")+'</div></article>';
     }
     function draw(){
@@ -182,7 +182,8 @@
           if(!file?.size)throw Error("Anexe o comprovante antes de confirmar.");
           const r=await call("frota_combustivel_registrar",{ref:refAbastecimento,reserva_id:editId,pago_por:d.pago_por,data:d.data,valor:d.valor,litros:d.litros,posto:d.posto,descricao:d.descricao,comprovante:await foto(file)});
           let msg="Abastecimento registrado. Sem reembolso.";
-          if(d.pago_por==="proprio_bolso"){const sync=await call("frota_combustivel_enviar",{id:r.id}).catch(()=>({situacao:"pendente"}));msg=sync.situacao==="rascunho"?"Rascunho criado no Odoo.":"Abastecimento salvo. Envio ao Odoo pendente.";}
+          if(d.pago_por==="proprio_bolso"&&!p.odoo_ativo)msg="Abastecimento salvo. Aguardando ativação do envio ao Odoo.";
+          if(d.pago_por==="proprio_bolso"&&p.odoo_ativo){const sync=await call("frota_combustivel_enviar",{id:r.id}).catch(()=>({situacao:"pendente"}));msg=sync.situacao==="rascunho"?"Rascunho criado no Odoo.":"Abastecimento salvo. Envio ao Odoo pendente.";}
           await load();info(msg);return;
         }
         if(a==="custo"){const r=get(editId);await call("carro_registro_criar",{veiculo_id:r.veiculo_id,pessoa_id:r.pessoa_id,reserva_id:r.id,tipo:d.tipo,valor:d.valor,data:d.data,descricao:d.descricao,nota_b64:d.comprovante?.size?await foto(d.comprovante):null});}
