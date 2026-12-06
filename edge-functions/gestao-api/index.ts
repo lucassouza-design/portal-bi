@@ -152,6 +152,7 @@ async function urlAssinada(path: string): Promise<string> {
 }
 const diasEntre = (a: string, b: string) => Math.round((new Date(b + "T00:00:00Z").getTime() - new Date(a + "T00:00:00Z").getTime()) / 86400000);
 
+const FROTA_ODOO_LIBERADO: boolean = false; // Envio exige aprovação e uma configuração separada.
 async function criarRascunhoFrota(reg: any): Promise<number | null> {
   const origin = Deno.env.get("FROTA_ODOO_URL"), db = Deno.env.get("FROTA_ODOO_DB"), login = Deno.env.get("FROTA_ODOO_USER"), key = Deno.env.get("FROTA_ODOO_KEY");
   const product = Number(Deno.env.get("FROTA_ODOO_PRODUCT_ID")), currency=Number(Deno.env.get("FROTA_ODOO_BRL_ID"));
@@ -312,7 +313,7 @@ Deno.serve(async (req) => {
         if(gc.error) throw new Erro("Não foi possível consultar o status da devolução.",500);
         const nomesReserva=gerenteFrota ? await nomes(rs.map(r=>r.pessoa_id)) : new Map();
         const atrasos=rs.filter(r=>r.fim<agora && ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="retirada") && !ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="devolucao"));
-        return ok({gestor:gerenteFrota,agora,veiculos:vs,bloqueios:gerenteFrota?bs:[],andamento:motoristaFrota?[...bs.filter(x=>x.fim>agora).map(x=>({veiculo_id:x.veiculo_id,inicio:x.inicio,fim:x.fim,status:"Bloqueado"})),...rs.filter(r=>r.pessoa_id!==c.employeeId&&r.fim>=ini && (!ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="devolucao")||r.fim>=agora)).map(r=>({veiculo_id:r.veiculo_id,inicio:r.inicio,fim:r.fim,status:ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="devolucao")?"Devolvido":atrasos.some(x=>x.id===r.id)?"Devolução em atraso":ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="retirada")?"Em uso":r.fim<agora?"Sem retirada":"Reservado"}))]:[],reservas:rs.filter(r=>gerenteFrota||r.pessoa_id===c.employeeId).map(r=>{
+        return ok({gestor:gerenteFrota,odoo_ativo:FROTA_ODOO_LIBERADO,agora,veiculos:vs,bloqueios:gerenteFrota?bs:[],andamento:motoristaFrota?[...bs.filter(x=>x.fim>agora).map(x=>({veiculo_id:x.veiculo_id,inicio:x.inicio,fim:x.fim,status:"Bloqueado"})),...rs.filter(r=>r.pessoa_id!==c.employeeId&&r.fim>=ini && (!ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="devolucao")||r.fim>=agora)).map(r=>({veiculo_id:r.veiculo_id,inicio:r.inicio,fim:r.fim,status:ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="devolucao")?"Devolvido":atrasos.some(x=>x.id===r.id)?"Devolução em atraso":ck.data?.some(x=>x.reserva_id===r.id&&x.tipo==="retirada")?"Em uso":r.fim<agora?"Sem retirada":"Reservado"}))]:[],reservas:rs.filter(r=>gerenteFrota||r.pessoa_id===c.employeeId).map(r=>{
           const retirada=ck.data?.find(x=>x.reserva_id===r.id&&x.tipo==="retirada");
           const devolucao=ck.data?.find(x=>x.reserva_id===r.id&&x.tipo==="devolucao");
           const conf=gc.data?.find(x=>x.reserva_id===r.id);
@@ -377,6 +378,7 @@ Deno.serve(async (req) => {
       }
       case "frota_combustivel_enviar": {
         frota();
+        if (!FROTA_ODOO_LIBERADO) return ok({situacao:"aguardando_ativacao"},H);
         const id=String(b.id??"");
         const {data:r,error}=await supabase.from("gestao_veiculo_registros").select("id,reserva_id,pessoa_id,valor,quantidade,data,posto,nota_path,pago_por,abastecimento_ref,odoo_situacao,odoo_tentativa_em,odoo_despesa_id").eq("id",id).eq("cancelado",false).maybeSingle();
         if(error||!r?.abastecimento_ref||(!gerenteFrota&&r.pessoa_id!==c.employeeId))throw new Erro("Abastecimento não disponível.",403);
