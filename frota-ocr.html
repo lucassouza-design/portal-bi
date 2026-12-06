@@ -1,0 +1,14 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Leitura local de comprovante</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src blob: https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; img-src data: blob:; style-src 'none'; form-action 'none'; base-uri 'none'">
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+addEventListener("message",async (e)=>{
+ if(e.source!==parent||e.data?.kind!=="frota-ocr"||typeof e.data?.image!=="string"||!e.data.image.startsWith("data:image/jpeg;base64,"))return;
+ let worker;const id=e.data.id;
+ const reply=(result)=>parent.postMessage({kind:"frota-ocr-result",id,...result},e.origin);
+ try{
+  worker=await Tesseract.createWorker("por",1,{workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js",corePath:"https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1",langPath:"https://tessdata.projectnaptha.com/4.0.0",cacheMethod:"none"});
+  const r=await worker.recognize(e.data.image);reply({text:r.data.text});
+ }catch(_){reply({erro:true});}finally{if(worker)await worker.terminate();}
+},{once:true});
+</script></html>
